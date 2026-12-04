@@ -86,9 +86,12 @@ DATABASE_SSL=false
 ADMIN_EMAIL=tu-correo@mobacreativa.com
 ADMIN_PASSWORD=una-contraseña-segura
 APP_NAME=Moba Creativa
+ORDER_NOTIFY_EMAIL=info@mobacreativa.com
 ```
 
-más los datos de correo del paso 3. También puedes añadir estas variables en *Setup Node.js App* →
+`ORDER_NOTIFY_EMAIL` es el buzón que recibe la copia de cada pedido (puedes poner varios separados por comas).
+
+Además, los datos de correo del paso 3. También puedes añadir estas variables en *Setup Node.js App* →
 *Environment variables*; las del panel tienen prioridad sobre el `.env`.
 
 ## 7. Arrancar
