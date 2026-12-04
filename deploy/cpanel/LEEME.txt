@@ -1,0 +1,25 @@
+PORTAL DE PEDIDOS - INSTALACIÓN EN CPANEL (Namecheap)
+=====================================================
+
+Guía completa: docs/despliegue-namecheap.md en el repositorio.
+
+Resumen:
+1. cPanel > PostgreSQL Databases: crea una base de datos y un usuario, y da al usuario todos los privilegios.
+2. cPanel > Domains (o Subdomains): crea el subdominio, p. ej. pedidos.mobacreativa.com.
+3. cPanel > Setup Node.js App > Create Application:
+     Node.js version ........ 22 (o la más alta disponible, mínimo 20)
+     Application mode ....... Production
+     Application root ....... portal-pedidos
+     Application URL ........ pedidos.mobacreativa.com
+     Application startup file app.js
+   Pulsa Create y después STOP APP.
+4. File Manager: sube portal-pedidos-cpanel.zip a tu carpeta personal y extráelo allí
+   (debe quedar /home/TU_USUARIO/portal-pedidos/app.js y /home/TU_USUARIO/portal-pedidos/server/).
+5. Copia «env.ejemplo» como «.env» dentro de portal-pedidos y rellénalo
+   (o añade las mismas variables en «Environment variables» de Setup Node.js App).
+   Imprescindible: DATABASE_URL, DATABASE_SSL=false, ADMIN_EMAIL, ADMIN_PASSWORD.
+6. Setup Node.js App > START APP (o RESTART). La primera vez crea las tablas y el administrador.
+7. Entra en https://pedidos.mobacreativa.com con ADMIN_EMAIL y ADMIN_PASSWORD.
+
+NO pulses «Run NPM Install»: no hace falta, todo va incluido en la carpeta server/.
+Los mensajes de arranque y errores quedan en el archivo stderr.log de la carpeta portal-pedidos.

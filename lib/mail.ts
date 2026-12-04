@@ -32,6 +32,8 @@ export async function sendMail(mail: Mail) {
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === "true",
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+    // Útil si el certificado del servidor de correo no coincide con SMTP_HOST (p. ej. «localhost» en cPanel)
+    tls: process.env.SMTP_TLS_INSECURE === "true" ? { rejectUnauthorized: false } : undefined,
   });
   await transport.sendMail({ from: from(), ...mail, to: mail.to.join(", ") });
 }

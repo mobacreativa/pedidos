@@ -46,6 +46,11 @@ Si no hay correo configurado, los pedidos se guardan igualmente y el backoffice 
 
 > Railway bloquea el SMTP saliente en algunos planes; en ese caso usa Resend (API HTTP).
 
+## Namecheap / cPanel
+
+`pnpm package:cpanel` genera `dist/portal-pedidos-cpanel.zip`, listo para subir a *Setup Node.js App* de cPanel.
+La aplicación crea las tablas y el administrador al arrancar. Guía paso a paso: [docs/despliegue-namecheap.md](docs/despliegue-namecheap.md).
+
 ## Railway
 
 1. Añade un servicio PostgreSQL al proyecto.
