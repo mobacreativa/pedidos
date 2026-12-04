@@ -13,8 +13,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="shell admin">
       <header className="topbar">
         <Link href="/admin/pedidos" className="brand">
-          <span className="brand-mark">{APP_NAME.charAt(0)}</span>
-          <span className="brand-name">{APP_NAME} <small>Backoffice</small></span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-mark.svg" alt={APP_NAME} className="brand-logo" width={56} height={46} />
+          <span className="brand-name"><small>Backoffice</small></span>
         </Link>
         <AdminNav />
         <div className="topbar-end">

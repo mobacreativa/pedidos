@@ -12,8 +12,8 @@ export default async function ClientLayout({ children }: { children: React.React
     <div className="shell">
       <header className="topbar">
         <Link href="/catalogo" className="brand">
-          <span className="brand-mark">{APP_NAME.charAt(0)}</span>
-          <span className="brand-name">{APP_NAME}</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-mark.svg" alt={APP_NAME} className="brand-logo" width={56} height={46} />
         </Link>
         <nav className="topnav">
           <Link href="/catalogo">Productos</Link>
