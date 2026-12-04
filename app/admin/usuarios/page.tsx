@@ -5,16 +5,16 @@ import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Usuarios" };
 
-type Row = { id: number; email: string; name: string; company: string | null; role: string; active: boolean; orders: number };
+type Row = { id: number; username: string | null; email: string; name: string; company: string | null; role: string; active: boolean; orders: number };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   await requireAdmin();
   const q = ((await searchParams).q ?? "").trim();
   const { rows } = await getPool().query<Row>(
-    `SELECT u.id::int AS id, u.email, u.name, u.company, u.role, u.active,
+    `SELECT u.id::int AS id, u.username, u.email, u.name, u.company, u.role, u.active,
             (SELECT COUNT(*)::int FROM orders o WHERE o.user_id = u.id) AS orders
        FROM users u
-      WHERE $1 = '' OR u.email ILIKE '%' || $1 || '%' OR u.name ILIKE '%' || $1 || '%' OR u.company ILIKE '%' || $1 || '%'
+      WHERE $1 = '' OR u.email ILIKE '%' || $1 || '%' OR u.username ILIKE '%' || $1 || '%' OR u.name ILIKE '%' || $1 || '%' OR u.company ILIKE '%' || $1 || '%'
       ORDER BY u.role, lower(coalesce(u.company, u.name))`,
     [q]
   );
@@ -25,16 +25,17 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <Link href="/admin/usuarios/nuevo" className="btn btn-primary">+ Nuevo usuario</Link>
       </div>
       <form className="search search-form">
-        <input type="search" name="q" defaultValue={q} placeholder="Buscar por nombre, empresa o correo…" aria-label="Buscar usuarios" />
+        <input type="search" name="q" defaultValue={q} placeholder="Buscar por nombre, empresa, usuario o correo…" aria-label="Buscar usuarios" />
         <button className="btn btn-ghost btn-sm">Buscar</button>
       </form>
       <div className="table-wrap card">
         <table className="table">
-          <thead><tr><th>Cliente</th><th>Correo</th><th>Rol</th><th className="num">Pedidos</th><th>Estado</th><th></th></tr></thead>
+          <thead><tr><th>Cliente</th><th>Usuario</th><th>Correo</th><th>Rol</th><th className="num">Pedidos</th><th>Estado</th><th></th></tr></thead>
           <tbody>
             {rows.map((u) => (
               <tr key={u.id}>
                 <td data-label="Cliente"><div><b>{u.company || u.name}</b>{u.company && <div className="muted small">{u.name}</div>}</div></td>
+                <td data-label="Usuario">{u.username ?? <span className="muted">—</span>}</td>
                 <td data-label="Correo" className="break">{u.email}</td>
                 <td data-label="Rol">{u.role === "admin" ? <span className="tag dark">Admin</span> : "Cliente"}</td>
                 <td data-label="Pedidos" className="num">{u.orders}</td>
@@ -42,7 +43,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <td className="actions"><Link className="btn btn-ghost btn-sm" href={`/admin/usuarios/${u.id}`}>Editar</Link></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={6} className="empty-cell">No hay usuarios.</td></tr>}
+            {!rows.length && <tr><td colSpan={7} className="empty-cell">No hay usuarios.</td></tr>}
           </tbody>
         </table>
       </div>

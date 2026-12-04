@@ -8,8 +8,8 @@ export default function LoginForm() {
   return (
     <form action={action} className="form">
       <label>
-        Correo electrónico
-        <input name="email" type="email" autoComplete="username" inputMode="email" required autoFocus />
+        Usuario o correo electrónico
+        <input name="login" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required autoFocus />
       </label>
       <label>
         Contraseña

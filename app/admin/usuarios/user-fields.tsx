@@ -1,4 +1,5 @@
 type UserValues = {
+  username?: string | null;
   email?: string;
   name?: string;
   company?: string | null;
@@ -11,8 +12,17 @@ type UserValues = {
 export default function UserFields({ user = {} }: { user?: UserValues }) {
   return (
     <div className="grid-2">
+      <label>
+        Usuario de acceso *
+        <input name="username" required minLength={3} maxLength={60} pattern="[A-Za-z0-9._\-]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={user.username ?? ""} />
+        <span className="hint">Con él entra el cliente. Letras, números, punto, guion o guion bajo, sin espacios.</span>
+      </label>
+      <label>
+        Correo electrónico *
+        <input name="email" type="email" required maxLength={254} defaultValue={user.email ?? ""} />
+        <span className="hint">Aquí recibe el PDF de sus pedidos. También puede usarlo para entrar.</span>
+      </label>
       <label>Nombre de contacto *<input name="name" required maxLength={160} defaultValue={user.name ?? ""} /></label>
-      <label>Correo (usuario de acceso) *<input name="email" type="email" required maxLength={254} defaultValue={user.email ?? ""} /></label>
       <label>Empresa<input name="company" maxLength={160} defaultValue={user.company ?? ""} /></label>
       <label>NIF / CIF<input name="tax_id" maxLength={40} defaultValue={user.tax_id ?? ""} /></label>
       <label>Teléfono<input name="phone" type="tel" maxLength={40} defaultValue={user.phone ?? ""} /></label>

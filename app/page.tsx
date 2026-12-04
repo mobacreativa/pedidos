@@ -16,7 +16,7 @@ export default async function Home() {
           <span>{APP_NAME}</span>
         </div>
         <h1>Acceso clientes</h1>
-        <p className="muted">Entra con el correo y la contraseña que te hemos facilitado.</p>
+        <p className="muted">Entra con el usuario y la contraseña que te hemos facilitado.</p>
         <LoginForm />
       </div>
     </main>

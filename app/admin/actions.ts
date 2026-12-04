@@ -12,9 +12,17 @@ import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/password";
 import type { FormState } from "../actions";
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === "23505";
+const duplicateMessage = (e: unknown) =>
+  (e as { constraint?: string })?.constraint === "users_username_idx"
+    ? "Ese usuario de acceso ya lo tiene otro cliente. Elige otro."
+    : "Ya existe otro usuario con ese correo.";
+const USERNAME_ERROR = "El usuario de acceso debe tener entre 3 y 60 caracteres: letras sin tildes, números, punto, guion o guion bajo, sin espacios.";
+
+const USERNAME_RE = /^[a-z0-9._-]{3,60}$/;
 
 function userFields(form: FormData) {
   return {
+    username: requiredText(form, "username", 60).toLowerCase(),
     email: requiredText(form, "email", 254).toLowerCase(),
     name: requiredText(form, "name", 160),
     company: optionalText(form, "company", 160),
@@ -32,18 +40,19 @@ export async function createUser(_: FormState, form: FormData): Promise<FormStat
   const f = userFields(form);
   const password = String(form.get("password") ?? "");
   if (!f.name) return { error: "El nombre es obligatorio." };
+  if (!USERNAME_RE.test(f.username)) return { error: USERNAME_ERROR };
   if (!isEmail(f.email)) return { error: "El correo no es válido." };
   if (password.length < MIN_PASSWORD_LENGTH) return { error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
   let id: number;
   try {
     const { rows } = await getPool().query<{ id: number }>(
-      `INSERT INTO users (email, password_hash, role, name, company, tax_id, phone, address)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::int AS id`,
-      [f.email, await hashPassword(password), f.role, f.name, f.company, f.tax_id, f.phone, f.address]
+      `INSERT INTO users (username, email, password_hash, role, name, company, tax_id, phone, address)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::int AS id`,
+      [f.username, f.email, await hashPassword(password), f.role, f.name, f.company, f.tax_id, f.phone, f.address]
     );
     id = rows[0].id;
   } catch (e) {
-    if (isUniqueViolation(e)) return { error: "Ya existe un usuario con ese correo." };
+    if (isUniqueViolation(e)) return { error: duplicateMessage(e) };
     throw e;
   }
   revalidatePath("/admin/usuarios");
@@ -56,17 +65,18 @@ export async function updateUser(_: FormState, form: FormData): Promise<FormStat
   const f = userFields(form);
   const active = form.get("active") === "on";
   if (!f.name) return { error: "El nombre es obligatorio." };
+  if (!USERNAME_RE.test(f.username)) return { error: USERNAME_ERROR };
   if (!isEmail(f.email)) return { error: "El correo no es válido." };
   if (id === admin.id && (f.role !== "admin" || !active))
     return { error: "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta." };
   try {
     await getPool().query(
-      `UPDATE users SET email=$2, role=$3, name=$4, company=$5, tax_id=$6, phone=$7, address=$8, active=$9, updated_at=NOW()
+      `UPDATE users SET email=$2, role=$3, name=$4, company=$5, tax_id=$6, phone=$7, address=$8, active=$9, username=$10, updated_at=NOW()
         WHERE id=$1`,
-      [id, f.email, f.role, f.name, f.company, f.tax_id, f.phone, f.address, active]
+      [id, f.email, f.role, f.name, f.company, f.tax_id, f.phone, f.address, active, f.username]
     );
   } catch (e) {
-    if (isUniqueViolation(e)) return { error: "Ya existe otro usuario con ese correo." };
+    if (isUniqueViolation(e)) return { error: duplicateMessage(e) };
     throw e;
   }
   if (!active) await getPool().query("DELETE FROM sessions WHERE user_id = $1", [id]);

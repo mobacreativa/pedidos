@@ -15,16 +15,17 @@ export type FormState = { error?: string; ok?: string } | undefined;
 const attempts = new Map<string, { count: number; until: number }>();
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {
-  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  // Se puede entrar con el usuario de acceso o con el correo
+  const email = String(form.get("login") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { error: "Introduce tu correo y tu contraseña." };
+  if (!email || !password) return { error: "Introduce tu usuario y tu contraseña." };
 
   const entry = attempts.get(email);
   if (entry && entry.count >= 5 && entry.until > Date.now())
     return { error: "Demasiados intentos. Espera unos minutos y vuelve a probar." };
 
   const { rows } = await getPool().query<User & { password_hash: string }>(
-    "SELECT id::int AS id, role, password_hash, active FROM users WHERE email = $1",
+    "SELECT id::int AS id, role, password_hash, active FROM users WHERE email = $1 OR username = $1 LIMIT 1",
     [email]
   );
   const user = rows[0];
@@ -32,7 +33,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!user || !valid || !user.active) {
     const count = (entry && entry.until > Date.now() ? entry.count : 0) + 1;
     attempts.set(email, { count, until: Date.now() + 10 * 60_000 });
-    return { error: user && valid && !user.active ? "Tu cuenta está desactivada." : "Correo o contraseña incorrectos." };
+    return { error: user && valid && !user.active ? "Tu cuenta está desactivada." : "Usuario o contraseña incorrectos." };
   }
   attempts.delete(email);
   await createSession(user.id);

@@ -10,6 +10,7 @@ const SESSION_DAYS = 30;
 
 export type User = {
   id: number;
+  username: string | null;
   email: string;
   role: "admin" | "client";
   name: string;
@@ -50,7 +51,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const { rows } = await getPool().query<User>(
-    `SELECT u.id::int AS id, u.email, u.role, u.name, u.company, u.tax_id, u.phone, u.address, u.active
+    `SELECT u.id::int AS id, u.username, u.email, u.role, u.name, u.company, u.tax_id, u.phone, u.address, u.active
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.active`,
     [hashToken(token)]

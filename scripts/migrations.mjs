@@ -62,9 +62,9 @@ export async function runMigrations({ log = console.log } = {}) {
       if (ADMIN_EMAIL && ADMIN_PASSWORD) {
         if (ADMIN_PASSWORD.length < 8) throw new Error("ADMIN_PASSWORD debe tener al menos 8 caracteres");
         await client.query(
-          `INSERT INTO users (email, password_hash, role, name) VALUES ($1, $2, 'admin', 'Administrador')
+          `INSERT INTO users (email, username, password_hash, role, name) VALUES ($1, $2, $3, 'admin', 'Administrador')
            ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash, active = TRUE`,
-          [ADMIN_EMAIL.trim().toLowerCase(), hashPassword(ADMIN_PASSWORD)]
+          [ADMIN_EMAIL.trim().toLowerCase(), (process.env.ADMIN_USERNAME || "admin").trim().toLowerCase(), hashPassword(ADMIN_PASSWORD)]
         );
         log(`Administrador creado: ${ADMIN_EMAIL}`);
       } else {

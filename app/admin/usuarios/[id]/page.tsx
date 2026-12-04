@@ -15,7 +15,7 @@ export default async function EditUserPage({ params, searchParams }: { params: P
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const { rows } = await getPool().query<User>(
-    "SELECT id::int AS id, email, role, name, company, tax_id, phone, address, active FROM users WHERE id = $1",
+    "SELECT id::int AS id, username, email, role, name, company, tax_id, phone, address, active FROM users WHERE id = $1",
     [id]
   );
   const user = rows[0];
@@ -31,7 +31,7 @@ export default async function EditUserPage({ params, searchParams }: { params: P
           <Link href="/admin/usuarios" className="btn btn-ghost btn-sm">← Volver</Link>
         </div>
       </div>
-      {(await searchParams).creado && <p className="notice success">Usuario creado. Ya puede entrar con su correo y la contraseña indicada.</p>}
+      {(await searchParams).creado && <p className="notice success">Usuario creado. Ya puede entrar con su usuario de acceso (o su correo) y la contraseña indicada.</p>}
 
       <div className="stack">
         <section className="card narrow">
