@@ -1,0 +1,40 @@
+import "server-only";
+import nodemailer from "nodemailer";
+
+type Attachment = { filename: string; content: Buffer };
+type Mail = { to: string[]; subject: string; text: string; html: string; attachments: Attachment[] };
+
+export const mailConfigured = () => Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
+
+const from = () => process.env.MAIL_FROM || process.env.SMTP_USER || "pedidos@example.com";
+
+/** Envía con Resend (API HTTP) si hay RESEND_API_KEY; si no, por SMTP. */
+export async function sendMail(mail: Mail) {
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: from(),
+        to: mail.to,
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
+      }),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return;
+  }
+  if (!process.env.SMTP_HOST) throw new Error("No hay servicio de correo configurado (RESEND_API_KEY o SMTP_HOST)");
+  const transport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: process.env.SMTP_SECURE === "true",
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+  });
+  await transport.sendMail({ from: from(), ...mail, to: mail.to.join(", ") });
+}
+
+export const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

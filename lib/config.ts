@@ -1,0 +1,20 @@
+export const APP_NAME = process.env.APP_NAME || "Pedidos";
+
+export const formatDate = (date: Date | string) =>
+  new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: process.env.APP_TIMEZONE || "Europe/Madrid",
+  }).format(new Date(date));
+
+/** Texto opcional de un formulario: recortado y con null si queda vacío. */
+export function optionalText(form: FormData, key: string, max = 500) {
+  const value = String(form.get(key) ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+  return value || null;
+}
+
+export function requiredText(form: FormData, key: string, max = 500) {
+  return String(form.get(key) ?? "").replace(/\r\n?/g, "\n").trim().slice(0, max);
+}
+
+export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);

@@ -1,0 +1,73 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { getPool } from "@/db/postgres";
+
+const COOKIE = "sesion";
+const SESSION_DAYS = 30;
+
+export type User = {
+  id: number;
+  email: string;
+  role: "admin" | "client";
+  name: string;
+  company: string | null;
+  tax_id: string | null;
+  phone: string | null;
+  address: string | null;
+  active: boolean;
+};
+
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+export async function createSession(userId: number) {
+  const token = randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + SESSION_DAYS * 86_400_000);
+  await getPool().query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)", [
+    hashToken(token),
+    userId,
+    expires,
+  ]);
+  (await cookies()).set(COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires,
+  });
+}
+
+export async function destroySession() {
+  const store = await cookies();
+  const token = store.get(COOKIE)?.value;
+  if (token) await getPool().query("DELETE FROM sessions WHERE token_hash = $1", [hashToken(token)]);
+  store.delete(COOKIE);
+}
+
+export const getCurrentUser = cache(async (): Promise<User | null> => {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const { rows } = await getPool().query<User>(
+    `SELECT u.id::int AS id, u.email, u.role, u.name, u.company, u.tax_id, u.phone, u.address, u.active
+       FROM sessions s JOIN users u ON u.id = s.user_id
+      WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.active`,
+    [hashToken(token)]
+  );
+  return rows[0] ?? null;
+});
+
+export async function requireUser() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "admin") redirect("/catalogo");
+  return user;
+}
+
+export const homeFor = (user: User) => (user.role === "admin" ? "/admin/pedidos" : "/catalogo");

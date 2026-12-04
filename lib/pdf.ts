@@ -1,0 +1,148 @@
+import "server-only";
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { APP_NAME, formatDate } from "@/lib/config";
+import type { Order } from "@/lib/orders";
+
+// Las fuentes estándar de PDF usan WinAnsi: se sustituyen los caracteres que no admite.
+const WIN_ANSI_EXTRA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+function clean(text: string) {
+  return [...text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/\t/g, " ")]
+    .map((ch) => {
+      const code = ch.codePointAt(0)!;
+      if (ch === "\n" || (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff) || WIN_ANSI_EXTRA.includes(ch)) return ch;
+      return "?";
+    })
+    .join("");
+}
+
+function wrap(text: string, font: PDFFont, size: number, width: number) {
+  const lines: string[] = [];
+  for (const paragraph of clean(text).split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/\s+/)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, size) <= width) line = candidate;
+      else {
+        if (line) lines.push(line);
+        // Palabras muy largas: se cortan por caracteres
+        let rest = word;
+        while (font.widthOfTextAtSize(rest, size) > width) {
+          let cut = rest.length;
+          while (cut > 1 && font.widthOfTextAtSize(rest.slice(0, cut), size) > width) cut--;
+          lines.push(rest.slice(0, cut));
+          rest = rest.slice(cut);
+        }
+        line = rest;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+export async function orderPdf(order: Order) {
+  const doc = await PDFDocument.create();
+  doc.setTitle(`Pedido ${order.order_number}`);
+  doc.setProducer(APP_NAME);
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const ink = rgb(0.13, 0.13, 0.12);
+  const muted = rgb(0.45, 0.45, 0.42);
+  const line = rgb(0.86, 0.85, 0.82);
+
+  const W = 595.28, H = 841.89, M = 48;
+  let page: PDFPage = doc.addPage([W, H]);
+  let y = H - M;
+
+  const text = (s: string, x: number, size = 10, font = regular, color = ink) =>
+    page.drawText(clean(s), { x, y, size, font, color });
+  const ensure = (needed: number) => {
+    if (y - needed < M) {
+      page = doc.addPage([W, H]);
+      y = H - M;
+      tableHeader();
+    }
+  };
+
+  // Cabecera
+  text(APP_NAME, M, 20, bold);
+  const title = `Pedido ${order.order_number}`;
+  page.drawText(clean(title), { x: W - M - bold.widthOfTextAtSize(clean(title), 14), y, size: 14, font: bold, color: ink });
+  y -= 18;
+  const date = formatDate(order.created_at);
+  page.drawText(date, { x: W - M - regular.widthOfTextAtSize(date, 10), y, size: 10, font: regular, color: muted });
+  y -= 30;
+
+  // Cliente
+  text("CLIENTE", M, 8, bold, muted);
+  y -= 15;
+  const clientLines = [
+    order.customer_company,
+    order.customer_name,
+    order.customer_email,
+    order.customer_phone,
+    order.customer_address,
+  ].filter(Boolean) as string[];
+  for (const [i, value] of clientLines.entries()) {
+    for (const l of wrap(value, i === 0 ? bold : regular, 10, W - 2 * M)) {
+      text(l, M, 10, i === 0 ? bold : regular);
+      y -= 14;
+    }
+  }
+  y -= 16;
+
+  // Tabla de productos
+  const colRef = M, colName = M + 95, colQty = W - M;
+  const nameWidth = colQty - 60 - colName;
+  function tableHeader() {
+    page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 20, color: rgb(0.96, 0.95, 0.92) });
+    text("REFERENCIA", colRef + 6, 8, bold, muted);
+    text("PRODUCTO", colName, 8, bold, muted);
+    const q = "CANTIDAD";
+    page.drawText(q, { x: colQty - 6 - bold.widthOfTextAtSize(q, 8), y, size: 8, font: bold, color: muted });
+    y -= 24;
+  }
+  tableHeader();
+
+  for (const item of order.items) {
+    const nameLines = wrap(item.product_name, regular, 10, nameWidth);
+    const refLines = wrap(item.product_reference || "-", regular, 9, colName - colRef - 14);
+    const rows = Math.max(nameLines.length, refLines.length);
+    ensure(rows * 13 + 10);
+    const top = y;
+    refLines.forEach((l, i) => { y = top - i * 13; text(l, colRef + 6, 9, regular, muted); });
+    nameLines.forEach((l, i) => { y = top - i * 13; text(l, colName, 10); });
+    y = top;
+    const qty = String(item.quantity);
+    page.drawText(qty, { x: colQty - 6 - bold.widthOfTextAtSize(qty, 11), y, size: 11, font: bold, color: ink });
+    y = top - rows * 13 - 4;
+    page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: line });
+    y -= 8;
+  }
+
+  ensure(40);
+  y -= 4;
+  const total = `Total unidades: ${order.total_units}`;
+  page.drawText(total, { x: W - M - 6 - bold.widthOfTextAtSize(total, 12), y, size: 12, font: bold, color: ink });
+  y -= 30;
+
+  if (order.notes) {
+    ensure(40);
+    text("OBSERVACIONES", M, 8, bold, muted);
+    y -= 15;
+    for (const l of wrap(order.notes, regular, 10, W - 2 * M)) {
+      ensure(14);
+      text(l, M, 10);
+      y -= 14;
+    }
+  }
+
+  // Pie con numeración
+  const pages = doc.getPages();
+  pages.forEach((p, i) => {
+    const footer = `${APP_NAME} · Pedido ${order.order_number} · Página ${i + 1} de ${pages.length}`;
+    p.drawText(clean(footer), { x: M, y: 28, size: 8, font: regular, color: muted });
+  });
+
+  return Buffer.from(await doc.save());
+}

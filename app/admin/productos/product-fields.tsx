@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+
+type Values = { name?: string; reference?: string | null; description?: string | null; active?: boolean; image?: string | null };
+
+export default function ProductFields({ product = {} }: { product?: Values }) {
+  const [preview, setPreview] = useState<string | null>(product.image ?? null);
+  const [removed, setRemoved] = useState(false);
+  return (
+    <div className="product-form">
+      <div className="photo-input">
+        <div className="photo-preview">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {preview && !removed ? <img src={preview} alt="" /> : <span>Sin foto</span>}
+        </div>
+        <label className="btn btn-ghost btn-sm file-btn">
+          {preview ? "Cambiar foto" : "Subir foto"}
+          <input
+            type="file"
+            name="image"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) { setPreview(URL.createObjectURL(f)); setRemoved(false); }
+            }}
+          />
+        </label>
+        {product.image && (
+          <label className="check small">
+            <input type="checkbox" name="remove_image" checked={removed} onChange={(e) => setRemoved(e.target.checked)} />
+            Quitar foto
+          </label>
+        )}
+        <span className="hint">JPG, PNG o WebP · máx. 5 MB</span>
+      </div>
+      <div className="fields">
+        <label>Nombre *<input name="name" required maxLength={200} defaultValue={product.name ?? ""} /></label>
+        <label>Referencia<input name="reference" maxLength={80} defaultValue={product.reference ?? ""} /></label>
+        <label>Descripción<textarea name="description" rows={3} maxLength={2000} defaultValue={product.description ?? ""} /></label>
+        <label className="check">
+          <input type="checkbox" name="active" defaultChecked={product.active ?? true} />
+          Visible para los clientes
+        </label>
+      </div>
+    </div>
+  );
+}

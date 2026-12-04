@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import type { Product } from "@/lib/products";
+import { confirmOrder, type ConfirmResult } from "../../actions";
+import { useDraft } from "../draft";
+import QtyInput from "../qty-input";
+
+type Customer = { name: string; company: string | null; email: string; phone: string | null; address: string | null };
+
+export default function Checkout({ userId, products, customer }: { userId: number; products: Product[]; customer: Customer }) {
+  const { draft, set, clear } = useDraft(userId);
+  const [notes, setNotes] = useState("");
+  const [result, setResult] = useState<ConfirmResult | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const byId = new Map(products.map((p) => [String(p.id), p]));
+  const lines = Object.entries(draft).map(([id, quantity]) => ({ id, quantity, product: byId.get(id) }));
+  const available = lines.filter((l) => l.product);
+  const missing = lines.filter((l) => !l.product);
+  const units = available.reduce((a, l) => a + l.quantity, 0);
+
+  if (result?.ok) {
+    return (
+      <div className="success-panel">
+        <div className="success-icon" aria-hidden>✓</div>
+        <h1>¡Pedido confirmado!</h1>
+        <p>Tu número de pedido es <b>{result.orderNumber}</b>.</p>
+        {result.email === "sent" && <p className="muted">Te hemos enviado una copia en PDF a <b>{customer.email}</b>.</p>}
+        {result.email !== "sent" && (
+          <p className="notice warn">Hemos recibido el pedido, pero no se ha podido enviar el correo. Puedes descargar el PDF aquí.</p>
+        )}
+        <div className="row-actions center">
+          <a className="btn btn-ghost" href={`/api/pedidos/${result.orderId}/pdf`} target="_blank">Descargar PDF</a>
+          <Link className="btn btn-primary" href="/catalogo">Hacer otro pedido</Link>
+        </div>
+      </div>
+    );
+  }
+
+  function submit() {
+    startTransition(async () => {
+      const res = await confirmOrder({
+        items: available.map((l) => ({ productId: Number(l.id), quantity: l.quantity })),
+        notes,
+      });
+      if (res.ok) clear();
+      setResult(res);
+    });
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Mi pedido</h1>
+        <Link href="/catalogo" className="btn btn-ghost btn-sm">← Seguir añadiendo</Link>
+      </div>
+
+      {!lines.length ? (
+        <div className="empty">
+          <p>Todavía no has añadido productos.</p>
+          <Link href="/catalogo" className="btn btn-primary">Ver productos</Link>
+        </div>
+      ) : (
+        <div className="checkout">
+          <section className="card">
+            <ul className="order-lines">
+              {available.map(({ id, quantity, product }) => (
+                <li key={id}>
+                  <div className="thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {product!.image ? <img src={product!.image} alt="" /> : <span>—</span>}
+                  </div>
+                  <div className="line-info">
+                    <b>{product!.name}</b>
+                    {product!.reference && <span className="ref">{product!.reference}</span>}
+                  </div>
+                  <div className="line-qty">
+                    <QtyInput value={quantity} onChange={(n) => set(Number(id), n)} label={`Cantidad de ${product!.name}`} />
+                    <button className="link danger" onClick={() => set(Number(id), 0)}>Quitar</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {missing.length > 0 && (
+              <p className="notice warn">
+                {missing.length === 1 ? "Un producto ya no está disponible y no" : `${missing.length} productos ya no están disponibles y no`} se
+                incluirá en el pedido.{" "}
+                <button className="link" onClick={() => missing.forEach((m) => set(Number(m.id), 0))}>Quitarlos</button>
+              </p>
+            )}
+          </section>
+
+          <aside className="card summary">
+            <h2>Resumen</h2>
+            <dl>
+              <dt>Productos</dt><dd>{available.length}</dd>
+              <dt>Total unidades</dt><dd><b>{units}</b></dd>
+            </dl>
+            <div className="customer-box">
+              <span className="label">Datos del pedido</span>
+              {customer.company && <b>{customer.company}</b>}
+              <span>{customer.name}</span>
+              <span>{customer.email}</span>
+              {customer.phone && <span>{customer.phone}</span>}
+              {customer.address && <span className="pre">{customer.address}</span>}
+            </div>
+            <label className="form">
+              Observaciones (opcional)
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} placeholder="Indicaciones de entrega, personalizaciones…" />
+            </label>
+            {result && !result.ok && <p className="notice error" role="alert">{result.error}</p>}
+            <button className="btn btn-primary btn-block btn-lg" disabled={pending || !available.length} onClick={submit}>
+              {pending ? "Enviando pedido…" : "Confirmar pedido"}
+            </button>
+            <button className="link muted small" onClick={() => confirm("¿Vaciar el pedido?") && clear()}>Vaciar pedido</button>
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
+import { APP_NAME } from "@/lib/config";
+import { mailConfigured } from "@/lib/mail";
+import { logout } from "../actions";
+import AdminNav from "./admin-nav";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const admin = await requireAdmin();
+  return (
+    <div className="shell admin">
+      <header className="topbar">
+        <Link href="/admin/pedidos" className="brand">
+          <span className="brand-mark">{APP_NAME.charAt(0)}</span>
+          <span className="brand-name">{APP_NAME} <small>Backoffice</small></span>
+        </Link>
+        <AdminNav />
+        <div className="topbar-end">
+          <Link href="/catalogo" className="btn btn-ghost btn-sm hide-sm">Ver tienda</Link>
+          <form action={logout}>
+            <button className="btn btn-ghost btn-sm" title={`Salir (${admin.email})`}>Salir</button>
+          </form>
+        </div>
+      </header>
+      <main className="page">
+        {!mailConfigured() && (
+          <p className="notice warn">
+            El envío de correo no está configurado: los pedidos se guardan, pero no se envían por email. Configura
+            RESEND_API_KEY o SMTP_HOST en el servidor.
+          </p>
+        )}
+        {children}
+      </main>
+    </div>
+  );
+}

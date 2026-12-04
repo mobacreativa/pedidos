@@ -1,14 +1,22 @@
-# Pedido Fácil
+# Portal de pedidos
 
-Aplicación responsive de pedidos de comida construida con Next.js y PostgreSQL.
+Web de pedidos para clientes registrados, construida con Next.js y PostgreSQL. Funciona en móvil, tablet y ordenador.
+No incluye carrito de compra ni pasarela de pago.
 
 ## Funcionalidades
 
-- Carta con búsqueda y categorías.
-- Carrito adaptable a ordenador, tablet y móvil.
-- Cálculo de subtotal, envío y promociones.
-- Formulario de entrega y creación segura del pedido.
-- Persistencia de pedidos y líneas de pedido en PostgreSQL.
+**Clientes**
+- Acceso con correo y contraseña (las cuentas las crea el administrador).
+- Catálogo con foto de cada producto y buscador por nombre, referencia o descripción (sin distinguir acentos ni mayúsculas).
+- Selección de cantidad y botón «Añadir» en cada producto.
+- «Mi pedido»: revisión de cantidades, observaciones y confirmación.
+- Al confirmar, el pedido se guarda y se envía en PDF por correo **al cliente y al administrador**.
+- «Mis pedidos»: historial con descarga del PDF.
+
+**Backoffice (administrador)** — `/admin`
+- Usuarios: alta, edición de datos (empresa, NIF, teléfono, dirección…), cambio de contraseña, activar/desactivar y eliminar.
+- Productos: alta con foto, edición, ocultar/mostrar y eliminar.
+- Pedidos: listado con buscador, detalle, descarga del PDF y reenvío del correo.
 
 ## Desarrollo local
 
@@ -16,16 +24,33 @@ Requiere Node.js 22 o superior y una base de datos PostgreSQL.
 
 ```bash
 pnpm install
-cp .env.example .env.local
-pnpm db:migrate
+cp .env.example .env.local   # rellena DATABASE_URL, ADMIN_EMAIL, ADMIN_PASSWORD…
+pnpm db:migrate              # crea las tablas y el primer administrador
 pnpm dev
 ```
 
-Configura `DATABASE_URL` en `.env.local` antes de crear pedidos.
+## Variables de entorno
+
+| Variable | Descripción |
+| --- | --- |
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `DATABASE_SSL` | `true`/`false` para forzar SSL (por defecto, activo en producción) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primer administrador; se crea en la migración si no existe ninguno. `ADMIN_EMAIL` recibe además la copia de los pedidos |
+| `ORDER_NOTIFY_EMAIL` | Correo(s) alternativos para la copia de los pedidos, separados por comas |
+| `APP_NAME` | Nombre que aparece en la web, los correos y el PDF |
+| `MAIL_FROM` | Remitente de los correos, p. ej. `Pedidos <pedidos@tudominio.com>` |
+| `RESEND_API_KEY` | Envío por [Resend](https://resend.com) (recomendado en Railway) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Envío por SMTP (alternativa a Resend) |
+
+Si no hay correo configurado, los pedidos se guardan igualmente y el backoffice muestra un aviso. Desde el detalle de un pedido se puede reenviar el correo.
+
+> Railway bloquea el SMTP saliente en algunos planes; en ese caso usa Resend (API HTTP).
 
 ## Railway
 
 1. Añade un servicio PostgreSQL al proyecto.
-2. Crea `DATABASE_URL` en el servicio web como referencia a la variable del servicio PostgreSQL.
-3. Despliega el repositorio. Railway ejecutará la migración antes de iniciar la aplicación.
+2. En el servicio web, crea `DATABASE_URL` como referencia a la variable del servicio PostgreSQL y añade el resto de variables.
+3. Despliega el repositorio. Railway ejecuta la migración antes de arrancar la aplicación (y crea el administrador).
 4. Genera el dominio público desde la sección Networking.
+
+Las fotos de los productos se guardan en la base de datos, así que no se pierden al redesplegar.

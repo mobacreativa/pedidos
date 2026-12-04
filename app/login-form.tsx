@@ -1,0 +1,24 @@
+"use client";
+
+import { useActionState } from "react";
+import { login } from "./actions";
+
+export default function LoginForm() {
+  const [state, action, pending] = useActionState(login, undefined);
+  return (
+    <form action={action} className="form">
+      <label>
+        Correo electrónico
+        <input name="email" type="email" autoComplete="username" inputMode="email" required autoFocus />
+      </label>
+      <label>
+        Contraseña
+        <input name="password" type="password" autoComplete="current-password" required />
+      </label>
+      {state?.error && <p className="notice error" role="alert">{state.error}</p>}
+      <button className="btn btn-primary btn-block" disabled={pending}>
+        {pending ? "Entrando…" : "Entrar"}
+      </button>
+    </form>
+  );
+}
