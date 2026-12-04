@@ -6,13 +6,14 @@ export type Product = {
   name: string;
   reference: string | null;
   description: string | null;
+  price: number | null; // sin IVA
   active: boolean;
   image: string | null; // URL de la foto
 };
 
 export async function listProducts({ onlyActive }: { onlyActive: boolean }): Promise<Product[]> {
   const { rows } = await getPool().query<Omit<Product, "image"> & { has_image: boolean; image_version: number }>(
-    `SELECT id::int AS id, name, reference, description, active, image IS NOT NULL AS has_image, image_version
+    `SELECT id::int AS id, name, reference, description, price::float8 AS price, active, image IS NOT NULL AS has_image, image_version
        FROM products ${onlyActive ? "WHERE active" : ""} ORDER BY lower(name), id`
   );
   return rows.map(({ has_image, image_version, ...p }) => ({

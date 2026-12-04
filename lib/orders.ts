@@ -1,7 +1,7 @@
 import "server-only";
 import { getPool } from "@/db/postgres";
 
-export type OrderItem = { product_name: string; product_reference: string | null; quantity: number };
+export type OrderItem = { product_name: string; product_reference: string | null; quantity: number; unit_price: number | null };
 export type Order = {
   id: number;
   order_number: string;
@@ -13,6 +13,10 @@ export type Order = {
   customer_address: string | null;
   notes: string | null;
   total_units: number;
+  subtotal: number | null;
+  vat_rate: number | null;
+  vat_amount: number | null;
+  total: number | null;
   email_status: "pending" | "sent" | "failed" | "skipped";
   email_error: string | null;
   created_at: Date;
@@ -23,13 +27,14 @@ export async function getOrder(id: number): Promise<Order | null> {
   const pool = getPool();
   const { rows } = await pool.query<Omit<Order, "items">>(
     `SELECT id::int AS id, order_number, user_id::int AS user_id, customer_name, customer_company, customer_email,
-            customer_phone, customer_address, notes, total_units, email_status, email_error, created_at
+            customer_phone, customer_address, notes, total_units,
+            subtotal::float8 AS subtotal, vat_rate::float8 AS vat_rate, vat_amount::float8 AS vat_amount, total::float8 AS total, email_status, email_error, created_at
        FROM orders WHERE id = $1`,
     [id]
   );
   if (!rows[0]) return null;
   const items = await pool.query<OrderItem>(
-    "SELECT product_name, product_reference, quantity FROM order_items WHERE order_id = $1 ORDER BY id",
+    "SELECT product_name, product_reference, quantity, unit_price::float8 AS unit_price FROM order_items WHERE order_id = $1 ORDER BY id",
     [id]
   );
   return { ...rows[0], items: items.rows };

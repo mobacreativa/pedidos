@@ -3,13 +3,14 @@ import Link from "next/link";
 import { getPool } from "@/db/postgres";
 import { requireUser } from "@/lib/auth";
 import { formatDate } from "@/lib/config";
+import { formatMoney } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Mis pedidos" };
 
 export default async function MyOrders() {
   const user = await requireUser();
-  const { rows } = await getPool().query<{ id: number; order_number: string; created_at: Date; total_units: number; lines: number }>(
-    `SELECT o.id::int AS id, o.order_number, o.created_at, o.total_units, COUNT(i.id)::int AS lines
+  const { rows } = await getPool().query<{ id: number; order_number: string; created_at: Date; total_units: number; lines: number; total: number | null }>(
+    `SELECT o.id::int AS id, o.order_number, o.created_at, o.total_units, o.total::float8 AS total, COUNT(i.id)::int AS lines
        FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
       WHERE o.user_id = $1 GROUP BY o.id ORDER BY o.created_at DESC LIMIT 200`,
     [user.id]
@@ -25,7 +26,7 @@ export default async function MyOrders() {
       ) : (
         <div className="table-wrap card">
           <table className="table">
-            <thead><tr><th>Pedido</th><th>Fecha</th><th className="num">Productos</th><th className="num">Unidades</th><th></th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Fecha</th><th className="num">Productos</th><th className="num">Unidades</th><th className="num">Total</th><th></th></tr></thead>
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id}>
@@ -33,6 +34,7 @@ export default async function MyOrders() {
                   <td data-label="Fecha">{formatDate(o.created_at)}</td>
                   <td data-label="Productos" className="num">{o.lines}</td>
                   <td data-label="Unidades" className="num">{o.total_units}</td>
+                  <td data-label="Total" className="num">{o.total !== null ? formatMoney(o.total) : "—"}</td>
                   <td className="actions"><a className="btn btn-ghost btn-sm" href={`/api/pedidos/${o.id}/pdf`} target="_blank">PDF</a></td>
                 </tr>
               ))}

@@ -6,6 +6,7 @@ import { getPool } from "@/db/postgres";
 import { requireAdmin } from "@/lib/auth";
 import { isEmail, optionalText, requiredText } from "@/lib/config";
 import { sendOrderEmails } from "@/lib/notify";
+import { parsePrice } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/password";
 import type { FormState } from "../actions";
@@ -119,6 +120,7 @@ function productFields(form: FormData) {
     name: requiredText(form, "name", 200),
     reference: optionalText(form, "reference", 80),
     description: optionalText(form, "description", 2000),
+    price: parsePrice(String(form.get("price") ?? "")),
     active: form.get("active") === "on",
   };
 }
@@ -127,12 +129,13 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
   await requireAdmin();
   const f = productFields(form);
   if (!f.name) return { error: "El nombre es obligatorio." };
+  if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
   await getPool().query(
-    `INSERT INTO products (name, reference, description, active, image, image_type, image_version)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    [f.name, f.reference, f.description, f.active, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
+    `INSERT INTO products (name, reference, description, price, active, image, image_type, image_version)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [f.name, f.reference, f.description, f.price, f.active, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
   );
   revalidatePath("/admin/productos");
   revalidatePath("/catalogo");
@@ -144,11 +147,12 @@ export async function updateProduct(_: FormState, form: FormData): Promise<FormS
   const id = Number(form.get("id"));
   const f = productFields(form);
   if (!f.name) return { error: "El nombre es obligatorio." };
+  if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
   const pool = getPool();
-  await pool.query("UPDATE products SET name=$2, reference=$3, description=$4, active=$5, updated_at=NOW() WHERE id=$1", [
-    id, f.name, f.reference, f.description, f.active,
+  await pool.query("UPDATE products SET name=$2, reference=$3, description=$4, price=$5, active=$6, updated_at=NOW() WHERE id=$1", [
+    id, f.name, f.reference, f.description, f.price, f.active,
   ]);
   if (image) {
     await pool.query("UPDATE products SET image=$2, image_type=$3, image_version=image_version+1 WHERE id=$1", [id, image.data, image.type]);
@@ -179,4 +183,41 @@ export async function resendOrderEmail(_: FormState, form: FormData): Promise<Fo
   if (result === "sent") return { ok: "Correo reenviado al cliente y al administrador." };
   if (result === "skipped") return { error: "El envío de correo no está configurado en el servidor." };
   return { error: "No se pudo enviar el correo. Revisa la configuración." };
+}
+
+// ───────────── Importación masiva de fotos ─────────────
+
+export type ImportResult = { status: "created" | "updated" | "error"; message?: string };
+
+/** Crea un producto a partir de una foto o, si ya existe uno con el mismo nombre, actualiza su foto y su precio. */
+export async function importProduct(form: FormData): Promise<ImportResult> {
+  await requireAdmin();
+  const name = requiredText(form, "name", 200);
+  const reference = optionalText(form, "reference", 80);
+  const description = optionalText(form, "description", 2000);
+  const price = parsePrice(String(form.get("price") ?? ""));
+  if (!name) return { status: "error", message: "Sin nombre" };
+  if (Number.isNaN(price)) return { status: "error", message: "Precio no válido" };
+  const image = await readImage(form);
+  if (!image) return { status: "error", message: "Falta la foto" };
+  if ("error" in image) return { status: "error", message: image.error };
+
+  const pool = getPool();
+  const updated = await pool.query(
+    `UPDATE products SET image=$2, image_type=$3, image_version=image_version+1, price=COALESCE($4, price),
+            reference=COALESCE($5, reference), description=COALESCE($6, description), updated_at=NOW()
+      WHERE id = (SELECT id FROM products WHERE lower(name) = lower($1) ORDER BY id LIMIT 1)`,
+    [name, image.data, image.type, price, reference, description]
+  );
+  let status: ImportResult["status"] = "updated";
+  if (!updated.rowCount) {
+    await pool.query(
+      `INSERT INTO products (name, reference, description, price, image, image_type, image_version) VALUES ($1,$2,$3,$4,$5,$6,1)`,
+      [name, reference, description, price, image.data, image.type]
+    );
+    status = "created";
+  }
+  revalidatePath("/admin/productos");
+  revalidatePath("/catalogo");
+  return { status };
 }

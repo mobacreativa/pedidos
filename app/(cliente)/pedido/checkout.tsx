@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { computeTotals, formatMoney } from "@/lib/money";
 import type { Product } from "@/lib/products";
 import { confirmOrder, type ConfirmResult } from "../../actions";
 import { useDraft } from "../draft";
@@ -9,7 +10,7 @@ import QtyInput from "../qty-input";
 
 type Customer = { name: string; company: string | null; email: string; phone: string | null; address: string | null };
 
-export default function Checkout({ userId, products, customer }: { userId: number; products: Product[]; customer: Customer }) {
+export default function Checkout({ userId, products, vatRate, customer }: { userId: number; products: Product[]; vatRate: number; customer: Customer }) {
   const { draft, set, clear } = useDraft(userId);
   const [notes, setNotes] = useState("");
   const [result, setResult] = useState<ConfirmResult | null>(null);
@@ -20,6 +21,7 @@ export default function Checkout({ userId, products, customer }: { userId: numbe
   const available = lines.filter((l) => l.product);
   const missing = lines.filter((l) => !l.product);
   const units = available.reduce((a, l) => a + l.quantity, 0);
+  const totals = computeTotals(available.map((l) => ({ quantity: l.quantity, price: l.product!.price })), vatRate);
 
   if (result?.ok) {
     return (
@@ -75,6 +77,9 @@ export default function Checkout({ userId, products, customer }: { userId: numbe
                   <div className="line-info">
                     <b>{product!.name}</b>
                     {product!.reference && <span className="ref">{product!.reference}</span>}
+                    {product!.price !== null && (
+                      <span className="small muted">{quantity} × {formatMoney(product!.price)} = <b className="ink">{formatMoney(product!.price * quantity)}</b></span>
+                    )}
                   </div>
                   <div className="line-qty">
                     <QtyInput value={quantity} onChange={(n) => set(Number(id), n)} label={`Cantidad de ${product!.name}`} />
@@ -97,6 +102,13 @@ export default function Checkout({ userId, products, customer }: { userId: numbe
             <dl>
               <dt>Productos</dt><dd>{available.length}</dd>
               <dt>Total unidades</dt><dd><b>{units}</b></dd>
+              {totals && (
+                <>
+                  <dt>Base imponible</dt><dd>{formatMoney(totals.subtotal)}</dd>
+                  <dt>IVA ({totals.vatRate} %)</dt><dd>{formatMoney(totals.vatAmount)}</dd>
+                  <dt className="total-row">Total</dt><dd className="total-row">{formatMoney(totals.total)}</dd>
+                </>
+              )}
             </dl>
             <div className="customer-box">
               <span className="label">Datos del pedido</span>

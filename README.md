@@ -15,7 +15,8 @@ No incluye carrito de compra ni pasarela de pago.
 
 **Backoffice (administrador)** — `/admin`
 - Usuarios: alta, edición de datos (empresa, NIF, teléfono, dirección…), cambio de contraseña, activar/desactivar y eliminar.
-- Productos: alta con foto, edición, ocultar/mostrar y eliminar.
+- Productos: alta con foto y precio (sin IVA), edición, ocultar/mostrar y eliminar.
+- Importar fotos: sube muchas fotos a la vez y crea un producto por cada una a partir del nombre del archivo (p. ej. `091_MARIA_DEL_CARMEN_rosa.jpg`).
 - Pedidos: listado con buscador, detalle, descarga del PDF y reenvío del correo.
 
 ## Desarrollo local
@@ -37,6 +38,7 @@ pnpm dev
 | `DATABASE_SSL` | `true`/`false` para forzar SSL (por defecto, activo en producción) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primer administrador; se crea en la migración si no existe ninguno. `ADMIN_EMAIL` recibe además la copia de los pedidos |
 | `ORDER_NOTIFY_EMAIL` | Correo(s) alternativos para la copia de los pedidos, separados por comas |
+| `VAT_RATE` | Tipo de IVA en % (por defecto 21) |
 | `APP_NAME` | Nombre que aparece en la web, los correos y el PDF |
 | `MAIL_FROM` | Remitente de los correos, p. ej. `Pedidos <pedidos@tudominio.com>` |
 | `RESEND_API_KEY` | Envío por [Resend](https://resend.com) (recomendado en Railway) |

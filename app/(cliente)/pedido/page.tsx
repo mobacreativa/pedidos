@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
+import { VAT_RATE } from "@/lib/config";
 import { listProducts } from "@/lib/products";
 import Checkout from "./checkout";
 
@@ -12,6 +13,7 @@ export default async function OrderPage() {
     <Checkout
       userId={user.id}
       products={products}
+      vatRate={VAT_RATE}
       customer={{ name: user.name, company: user.company, email: user.email, phone: user.phone, address: user.address }}
     />
   );

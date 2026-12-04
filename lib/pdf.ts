@@ -1,6 +1,7 @@
 import "server-only";
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { APP_NAME, formatDate } from "@/lib/config";
+import { formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders";
 
 // Las fuentes estándar de PDF usan WinAnsi: se sustituyen los caracteres que no admite.
@@ -92,14 +93,24 @@ export async function orderPdf(order: Order) {
   y -= 16;
 
   // Tabla de productos
-  const colRef = M, colName = M + 95, colQty = W - M;
+  // Columnas: con precios se añaden «Precio» e «Importe» a la derecha
+  const priced = order.items.some((i) => i.unit_price !== null);
+  const right = (str: string, xRight: number, size: number, font = regular, color = ink) =>
+    page.drawText(clean(str), { x: xRight - font.widthOfTextAtSize(clean(str), size), y, size, font, color });
+  const colRef = M, colName = M + 70;
+  const colAmount = W - M - 6;                  // borde derecho de «Importe»
+  const colPrice = priced ? colAmount - 75 : 0; // borde derecho de «Precio»
+  const colQty = priced ? colPrice - 70 : W - M - 6;
   const nameWidth = colQty - 60 - colName;
   function tableHeader() {
     page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 20, color: rgb(0.96, 0.95, 0.92) });
-    text("REFERENCIA", colRef + 6, 8, bold, muted);
+    text("REF.", colRef + 6, 8, bold, muted);
     text("PRODUCTO", colName, 8, bold, muted);
-    const q = "CANTIDAD";
-    page.drawText(q, { x: colQty - 6 - bold.widthOfTextAtSize(q, 8), y, size: 8, font: bold, color: muted });
+    right("CANTIDAD", colQty, 8, bold, muted);
+    if (priced) {
+      right("PRECIO", colPrice, 8, bold, muted);
+      right("IMPORTE", colAmount, 8, bold, muted);
+    }
     y -= 24;
   }
   tableHeader();
@@ -113,18 +124,37 @@ export async function orderPdf(order: Order) {
     refLines.forEach((l, i) => { y = top - i * 13; text(l, colRef + 6, 9, regular, muted); });
     nameLines.forEach((l, i) => { y = top - i * 13; text(l, colName, 10); });
     y = top;
-    const qty = String(item.quantity);
-    page.drawText(qty, { x: colQty - 6 - bold.widthOfTextAtSize(qty, 11), y, size: 11, font: bold, color: ink });
+    right(String(item.quantity), colQty, 11, bold);
+    if (priced && item.unit_price !== null) {
+      right(formatMoney(item.unit_price), colPrice, 10);
+      right(formatMoney(item.unit_price * item.quantity), colAmount, 10);
+    }
     y = top - rows * 13 - 4;
     page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: line });
     y -= 8;
   }
 
-  ensure(40);
+  ensure(90);
   y -= 4;
-  const total = `Total unidades: ${order.total_units}`;
-  page.drawText(total, { x: W - M - 6 - bold.widthOfTextAtSize(total, 12), y, size: 12, font: bold, color: ink });
-  y -= 30;
+  right(`Total unidades: ${order.total_units}`, W - M - 6, priced ? 10 : 12, priced ? regular : bold, priced ? muted : ink);
+  y -= 18;
+  if (order.total !== null) {
+    const rows: [string, string, boolean][] = [
+      ["Base imponible", formatMoney(order.subtotal ?? 0), false],
+      [`IVA (${String(order.vat_rate ?? 0).replace(".", ",")} %)`, formatMoney(order.vat_amount ?? 0), false],
+      ["TOTAL", formatMoney(order.total), true],
+    ];
+    for (const [label, value, strong] of rows) {
+      if (strong) {
+        page.drawLine({ start: { x: W - M - 200, y: y + 12 }, end: { x: W - M, y: y + 12 }, thickness: 0.8, color: ink });
+        y -= 4;
+      }
+      right(label, W - M - 100, strong ? 12 : 10, strong ? bold : regular, strong ? ink : muted);
+      right(value, W - M - 6, strong ? 12 : 10, strong ? bold : regular);
+      y -= strong ? 18 : 15;
+    }
+  }
+  y -= 14;
 
   if (order.notes) {
     ensure(40);

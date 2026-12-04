@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/config";
+import { formatMoney } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import ActionForm from "../../action-form";
 import { resendOrderEmail } from "../../actions";
@@ -15,6 +16,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   const order = Number.isInteger(id) ? await getOrder(id) : null;
   if (!order) notFound();
+  const priced = order.items.some((i) => i.unit_price !== null);
   return (
     <>
       <div className="page-head">
@@ -28,17 +30,37 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         <section className="card">
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Referencia</th><th>Producto</th><th className="num">Cantidad</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Referencia</th><th>Producto</th><th className="num">Cantidad</th>
+                  {priced && <><th className="num">Precio</th><th className="num">Importe</th></>}
+                </tr>
+              </thead>
               <tbody>
                 {order.items.map((i, n) => (
                   <tr key={n}>
                     <td data-label="Referencia" className="muted">{i.product_reference || "—"}</td>
                     <td data-label="Producto"><b>{i.product_name}</b></td>
                     <td data-label="Cantidad" className="num"><b>{i.quantity}</b></td>
+                    {priced && (
+                      <>
+                        <td data-label="Precio" className="num">{i.unit_price !== null ? formatMoney(i.unit_price) : "—"}</td>
+                        <td data-label="Importe" className="num">{i.unit_price !== null ? formatMoney(i.unit_price * i.quantity) : "—"}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td colSpan={2}>Total unidades</td><td className="num"><b>{order.total_units}</b></td></tr></tfoot>
+              <tfoot>
+                <tr><td colSpan={priced ? 4 : 2}>Total unidades</td><td className="num"><b>{order.total_units}</b></td></tr>
+                {order.total !== null && (
+                  <>
+                    <tr><td colSpan={priced ? 4 : 2}>Base imponible</td><td className="num">{formatMoney(order.subtotal ?? 0)}</td></tr>
+                    <tr><td colSpan={priced ? 4 : 2}>IVA ({order.vat_rate} %)</td><td className="num">{formatMoney(order.vat_amount ?? 0)}</td></tr>
+                    <tr><td colSpan={priced ? 4 : 2}><b>Total</b></td><td className="num"><b>{formatMoney(order.total)}</b></td></tr>
+                  </>
+                )}
+              </tfoot>
             </table>
           </div>
           {order.notes && (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatMoney } from "@/lib/money";
 import type { Product } from "@/lib/products";
 import { useDraft } from "../draft";
 import QtyInput from "../qty-input";
@@ -63,6 +64,9 @@ function ProductCard({ product, inDraft, onAdd }: { product: Product; inDraft: n
         {product.reference && <span className="ref">{product.reference}</span>}
         <h2>{product.name}</h2>
         {product.description && <p>{product.description}</p>}
+        {product.price !== null && (
+          <p className="price">{formatMoney(product.price)} <small>+ IVA</small></p>
+        )}
         <div className="product-actions">
           <QtyInput value={qty} onChange={setQty} label={`Cantidad de ${product.name}`} />
           <button

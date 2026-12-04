@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
+import { formatMoney } from "@/lib/money";
 import { listProducts } from "@/lib/products";
 import { matches } from "../../(cliente)/search";
 
@@ -15,10 +16,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     <>
       <div className="page-head">
         <h1>Productos</h1>
-        <Link href="/admin/productos/nuevo" className="btn btn-primary">+ Nuevo producto</Link>
+        <div className="row-actions">
+          <Link href="/admin/productos/importar" className="btn btn-ghost">Importar fotos</Link>
+          <Link href="/admin/productos/nuevo" className="btn btn-primary">+ Nuevo producto</Link>
+        </div>
       </div>
       {sp.creado && <p className="notice success">Producto creado.</p>}
       {sp.guardado && <p className="notice success">Cambios guardados.</p>}
+      <p className="muted small">{products.length} {products.length === 1 ? "producto" : "productos"}</p>
       <form className="search search-form">
         <input type="search" name="q" defaultValue={q} placeholder="Buscar por nombre o referencia…" aria-label="Buscar productos" />
         <button className="btn btn-ghost btn-sm">Buscar</button>
@@ -32,7 +37,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             </div>
             <div className="line-info">
               <b>{p.name}</b>
-              <span className="ref">{p.reference || "Sin referencia"}</span>
+              <span className="ref">{p.reference || "Sin referencia"}{p.price !== null && <> · {formatMoney(p.price)}</>}</span>
             </div>
             {!p.active && <span className="tag off">Oculto</span>}
           </Link>

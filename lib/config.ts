@@ -1,5 +1,11 @@
 export const APP_NAME = process.env.APP_NAME || "Pedidos";
 
+/** Tipo de IVA en % (por defecto 21). */
+export const VAT_RATE = (() => {
+  const n = Number(process.env.VAT_RATE ?? 21);
+  return Number.isFinite(n) && n >= 0 ? n : 21;
+})();
+
 export const formatDate = (date: Date | string) =>
   new Intl.DateTimeFormat("es-ES", {
     dateStyle: "short",

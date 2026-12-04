@@ -2,29 +2,47 @@ import "server-only";
 import { getPool } from "@/db/postgres";
 import { APP_NAME, formatDate } from "@/lib/config";
 import { escapeHtml, mailConfigured, sendMail } from "@/lib/mail";
+import { formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders";
 import { orderPdf } from "@/lib/pdf";
 
 function body(order: Order, intro: string) {
+  const td = 'style="padding:6px 10px;border-bottom:1px solid #eee"';
+  const tdr = 'style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"';
+  const priced = order.items.some((i) => i.unit_price !== null);
   const rows = order.items
-    .map((i) => `<tr><td style="padding:6px 10px;color:#777">${escapeHtml(i.product_reference || "-")}</td><td style="padding:6px 10px">${escapeHtml(i.product_name)}</td><td style="padding:6px 10px;text-align:right"><b>${i.quantity}</b></td></tr>`)
+    .map((i) => `<tr><td ${td}><span style="color:#777">${escapeHtml(i.product_reference || "-")}</span></td><td ${td}>${escapeHtml(i.product_name)}</td><td ${tdr}><b>${i.quantity}</b></td>${
+      priced ? `<td ${tdr}>${i.unit_price !== null ? formatMoney(i.unit_price) : ""}</td><td ${tdr}>${i.unit_price !== null ? formatMoney(i.unit_price * i.quantity) : ""}</td>` : ""
+    }</tr>`)
     .join("");
+  const totals = order.total !== null
+    ? `<table style="margin-left:auto;font-size:14px;border-collapse:collapse">
+<tr><td style="padding:3px 10px;color:#666">Base imponible</td><td style="padding:3px 10px;text-align:right">${formatMoney(order.subtotal ?? 0)}</td></tr>
+<tr><td style="padding:3px 10px;color:#666">IVA (${order.vat_rate} %)</td><td style="padding:3px 10px;text-align:right">${formatMoney(order.vat_amount ?? 0)}</td></tr>
+<tr><td style="padding:6px 10px;border-top:2px solid #222"><b>Total</b></td><td style="padding:6px 10px;border-top:2px solid #222;text-align:right"><b>${formatMoney(order.total)}</b></td></tr></table>`
+    : "";
   const html = `<div style="font-family:Arial,sans-serif;color:#222;max-width:600px">
 <h2 style="margin:0 0 6px">${escapeHtml(APP_NAME)} · Pedido ${escapeHtml(order.order_number)}</h2>
 <p style="color:#666;margin:0 0 18px">${escapeHtml(formatDate(order.created_at))}</p>
 <p>${escapeHtml(intro)}</p>
 <p><b>${escapeHtml(order.customer_company || order.customer_name)}</b><br>${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}</p>
 <table style="border-collapse:collapse;width:100%;font-size:14px;border-top:1px solid #ddd">${rows}</table>
-<p style="text-align:right"><b>Total unidades: ${order.total_units}</b></p>
+<p style="text-align:right;color:#666">Total unidades: ${order.total_units}</p>
+${totals}
 ${order.notes ? `<p><b>Observaciones:</b><br>${escapeHtml(order.notes).replace(/\n/g, "<br>")}</p>` : ""}
 <p style="color:#666;font-size:13px">Se adjunta el pedido en PDF.</p></div>`;
   const text = [
     `${APP_NAME} · Pedido ${order.order_number} (${formatDate(order.created_at)})`,
     intro,
     "",
-    ...order.items.map((i) => `${i.quantity} x ${i.product_name}${i.product_reference ? ` [${i.product_reference}]` : ""}`),
+    ...order.items.map((i) => `${i.quantity} x ${i.product_name}${i.product_reference ? ` [${i.product_reference}]` : ""}${
+      i.unit_price !== null ? ` · ${formatMoney(i.unit_price)} = ${formatMoney(i.unit_price * i.quantity)}` : ""
+    }`),
     "",
     `Total unidades: ${order.total_units}`,
+    ...(order.total !== null
+      ? [`Base imponible: ${formatMoney(order.subtotal ?? 0)}`, `IVA (${order.vat_rate} %): ${formatMoney(order.vat_amount ?? 0)}`, `TOTAL: ${formatMoney(order.total)}`]
+      : []),
     order.notes ? `\nObservaciones:\n${order.notes}` : "",
   ].join("\n");
   return { html, text };

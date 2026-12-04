@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { getPool } from "@/db/postgres";
 import { createSession, destroySession, homeFor, requireUser, type User } from "@/lib/auth";
+import { VAT_RATE } from "@/lib/config";
+import { computeTotals } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import { sendOrderEmails } from "@/lib/notify";
 import { verifyPassword } from "@/lib/password";
@@ -62,8 +64,8 @@ export async function confirmOrder(input: { items: { productId: number; quantity
   let orderId: number;
   try {
     await client.query("BEGIN");
-    const products = await client.query<{ id: number; name: string; reference: string | null }>(
-      "SELECT id::int AS id, name, reference FROM products WHERE active AND id = ANY($1::bigint[])",
+    const products = await client.query<{ id: number; name: string; reference: string | null; price: number | null }>(
+      "SELECT id::int AS id, name, reference, price::float8 AS price FROM products WHERE active AND id = ANY($1::bigint[])",
       [[...merged.keys()]]
     );
     if (products.rows.length !== merged.size) {
@@ -71,20 +73,24 @@ export async function confirmOrder(input: { items: { productId: number; quantity
       return { ok: false, error: "Algún producto ya no está disponible. Revisa tu pedido." };
     }
     const totalUnits = [...merged.values()].reduce((a, b) => a + b, 0);
+    const byId = new Map(products.rows.map((p) => [p.id, p]));
+    // Los precios salen siempre de la base de datos, nunca del navegador
+    const totals = computeTotals([...merged].map(([id, quantity]) => ({ quantity, price: byId.get(id)!.price })), VAT_RATE);
     const order = await client.query<{ id: number }>(
-      `INSERT INTO orders (user_id, customer_name, customer_company, customer_email, customer_phone, customer_address, notes, total_units)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id::int AS id`,
-      [user.id, user.name, user.company, user.email, user.phone, user.address, notes, totalUnits]
+      `INSERT INTO orders (user_id, customer_name, customer_company, customer_email, customer_phone, customer_address, notes, total_units,
+                           subtotal, vat_rate, vat_amount, total)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id::int AS id`,
+      [user.id, user.name, user.company, user.email, user.phone, user.address, notes, totalUnits,
+       totals?.subtotal ?? null, totals?.vatRate ?? null, totals?.vatAmount ?? null, totals?.total ?? null]
     );
     orderId = order.rows[0].id;
     const year = new Date().getFullYear();
     await client.query("UPDATE orders SET order_number = $2 WHERE id = $1", [orderId, `${year}-${String(orderId).padStart(5, "0")}`]);
-    const byId = new Map(products.rows.map((p) => [p.id, p]));
     for (const [productId, quantity] of merged) {
       const p = byId.get(productId)!;
       await client.query(
-        "INSERT INTO order_items (order_id, product_id, product_name, product_reference, quantity) VALUES ($1,$2,$3,$4,$5)",
-        [orderId, productId, p.name, p.reference, quantity]
+        "INSERT INTO order_items (order_id, product_id, product_name, product_reference, quantity, unit_price) VALUES ($1,$2,$3,$4,$5,$6)",
+        [orderId, productId, p.name, p.reference, quantity, p.price]
       );
     }
     await client.query("COMMIT");
