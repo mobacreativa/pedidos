@@ -11,10 +11,8 @@ export default async function Home() {
   return (
     <main className="login-page">
       <div className="login-card">
-        <div className="brand brand-lg">
-          <span className="brand-mark">{APP_NAME.charAt(0)}</span>
-          <span>{APP_NAME}</span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.svg" alt={APP_NAME} className="login-logo" width={150} height={150} />
         <h1>Acceso clientes</h1>
         <p className="muted">Entra con el usuario y la contraseña que te hemos facilitado.</p>
         <LoginForm />
