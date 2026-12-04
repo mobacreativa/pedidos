@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <div className="shell">
+    <div className="shell cliente">
       <header className="topbar">
         <Link href="/catalogo" className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}

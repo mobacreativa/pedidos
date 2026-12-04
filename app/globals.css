@@ -73,6 +73,9 @@ label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 
 /* ── Estructura ── */
 .shell { min-height: 100vh; }
+/* Fondo del área de clientes: ilustración del Teatro Falla muy suave */
+.shell.cliente { position: relative; isolation: isolate; }
+.shell.cliente::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url("/fondo-falla.jpg") center / cover no-repeat; opacity: .15; pointer-events: none; }
 .topbar { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand end" "nav nav"; align-items: center; gap: .5rem .75rem; padding: .6rem 1rem 0; }
 .brand { grid-area: brand; display: flex; align-items: center; gap: .6rem; color: var(--ink); font-weight: 800; font-size: 1.1rem; min-width: 0; }
 .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
