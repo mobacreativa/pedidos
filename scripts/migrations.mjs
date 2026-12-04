@@ -2,10 +2,20 @@ import { readFile, readdir } from "node:fs/promises";
 import { randomBytes, scryptSync } from "node:crypto";
 import pg from "pg";
 
-// SSL en producción salvo que DATABASE_SSL=false o la URL indique sslmode=disable
+// SSL con la base de datos:
+// - DATABASE_SSL=true/false manda siempre.
+// - sslmode en la URL (disable/require) se respeta.
+// - Sin SSL en conexiones locales o de red interna (localhost, *.railway.internal, *.internal).
+// - En el resto, SSL en producción.
 export function sslEnabled() {
   if (process.env.DATABASE_SSL) return process.env.DATABASE_SSL === "true";
-  return process.env.NODE_ENV === "production" && !/sslmode=disable/.test(process.env.DATABASE_URL ?? "");
+  const raw = process.env.DATABASE_URL ?? "";
+  const mode = /[?&]sslmode=([^&]+)/.exec(raw)?.[1];
+  if (mode) return mode !== "disable";
+  let host = "";
+  try { host = new URL(raw).hostname; } catch { /* URL no estándar */ }
+  if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".internal")) return false;
+  return process.env.NODE_ENV === "production";
 }
 
 // Mismo formato que lib/password.ts
