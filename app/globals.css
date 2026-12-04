@@ -99,7 +99,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 /* ── Login ── */
 .login-page { position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem 1rem; background: #fff; overflow: hidden; }
 /* Imagen de fondo del acceso al 40 % de opacidad */
-.login-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/fondo-login.jpg") center / cover no-repeat; opacity: .4; }
+.login-page::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url("/fondo-falla.jpg") center / cover no-repeat; opacity: .5; }
 .login-card { width: 100%; max-width: 400px; background: rgb(246 201 153 / 50%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border-radius: 16px; box-shadow: 0 10px 40px #1f2a3720; padding: 2rem 1.5rem; }
 .login-logo { display: block; width: 150px; height: auto; margin: 0 auto 1.25rem; }
 .login-card h1 { margin-bottom: .3rem; }
