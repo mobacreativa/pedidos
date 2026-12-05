@@ -24,3 +24,9 @@ export function requiredText(form: FormData, key: string, max = 500) {
 }
 
 export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+/** Datos de la empresa que aparecen en el pie del PDF del pedido. */
+export const COMPANY_FOOTER = [
+  "MOBA Creativa S.L.  ·  CIF: B90429333",
+  "Calle Almena 6. Coria del Río. Sevilla  ·  CP: 41100  ·  Tlf: 614319703",
+];

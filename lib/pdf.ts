@@ -1,6 +1,7 @@
 import "server-only";
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
-import { APP_NAME, formatDate } from "@/lib/config";
+import { APP_NAME, COMPANY_FOOTER, formatDate } from "@/lib/config";
+import { LOGO_PATHS, LOGO_SIZE } from "@/lib/logo-paths";
 import { formatMoney } from "@/lib/money";
 import type { Order } from "@/lib/orders";
 
@@ -52,27 +53,31 @@ export async function orderPdf(order: Order) {
   const line = rgb(0.86, 0.85, 0.82);
 
   const W = 595.28, H = 841.89, M = 48;
+  const BOTTOM = 84; // espacio reservado para el pie
   let page: PDFPage = doc.addPage([W, H]);
   let y = H - M;
 
   const text = (s: string, x: number, size = 10, font = regular, color = ink) =>
     page.drawText(clean(s), { x, y, size, font, color });
   const ensure = (needed: number) => {
-    if (y - needed < M) {
+    if (y - needed < BOTTOM) {
       page = doc.addPage([W, H]);
       y = H - M;
       tableHeader();
     }
   };
 
-  // Cabecera
-  text(APP_NAME, M, 20, bold);
+  // Cabecera: logo a la izquierda, número y fecha del pedido a la derecha
+  const logo = 78;
+  const logoTop = H - 30;
+  for (const d of LOGO_PATHS) page.drawSvgPath(d, { x: M - 6, y: logoTop, scale: logo / LOGO_SIZE, color: ink });
+  y = H - M - 8;
   const title = `Pedido ${order.order_number}`;
   page.drawText(clean(title), { x: W - M - bold.widthOfTextAtSize(clean(title), 14), y, size: 14, font: bold, color: ink });
   y -= 18;
   const date = formatDate(order.created_at);
   page.drawText(date, { x: W - M - regular.widthOfTextAtSize(date, 10), y, size: 10, font: regular, color: muted });
-  y -= 30;
+  y = logoTop - logo - 18;
 
   // Cliente
   text("CLIENTE", M, 8, bold, muted);
@@ -167,11 +172,16 @@ export async function orderPdf(order: Order) {
     }
   }
 
-  // Pie con numeración
+  // Pie: datos de la empresa y numeración
   const pages = doc.getPages();
   pages.forEach((p, i) => {
-    const footer = `${APP_NAME} · Pedido ${order.order_number} · Página ${i + 1} de ${pages.length}`;
-    p.drawText(clean(footer), { x: M, y: 28, size: 8, font: regular, color: muted });
+    p.drawLine({ start: { x: M, y: 58 }, end: { x: W - M, y: 58 }, thickness: 0.5, color: line });
+    COMPANY_FOOTER.forEach((l, n) => {
+      const s = clean(l);
+      p.drawText(s, { x: M, y: 44 - n * 11, size: 8, font: n === 0 ? bold : regular, color: muted });
+    });
+    const num = clean(`Pedido ${order.order_number} · Página ${i + 1} de ${pages.length}`);
+    p.drawText(num, { x: W - M - regular.widthOfTextAtSize(num, 8), y: 44, size: 8, font: regular, color: muted });
   });
 
   return Buffer.from(await doc.save());
