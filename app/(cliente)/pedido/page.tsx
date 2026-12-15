@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Mi pedido" };
 
 export default async function OrderPage() {
   const user = await requireUser();
-  const products = await listProducts({ onlyActive: true });
+  const products = await listProducts({ forUser: user });
   return (
     <Checkout
       userId={user.id}

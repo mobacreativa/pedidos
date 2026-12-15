@@ -67,6 +67,8 @@ textarea { resize: vertical; }
 input:focus, textarea:focus, select:focus { outline: 2px solid #93c5fd; outline-offset: 0; border-color: var(--primary); }
 .form label.check, label.check { flex-direction: row; align-items: center; gap: .55rem; font-weight: 500; }
 label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
+.categories-field { border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem 1rem; margin: 0; display: grid; gap: .6rem; }
+.categories-field legend { font-weight: 600; padding: 0 .35rem; }
 .hint { font-weight: 400; font-size: .8rem; color: var(--muted); }
 .grid-2 { display: grid; gap: 1rem; }
 .form.compact { margin-top: 1rem; }
@@ -108,6 +110,8 @@ label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 .login-card h1 { margin-bottom: .3rem; }
 .login-card > p { margin: 0 0 1.5rem; }
 .login-card .muted { color: #5c4630; }
+.link-center { display: block; text-align: center; font-size: .9rem; color: #5c4630; text-decoration: underline; text-underline-offset: 3px; }
+.link-center:hover { color: var(--ink); }
 
 /* ── Buscador ── */
 .search { position: relative; display: flex; align-items: center; gap: .5rem; width: 100%; }
@@ -115,9 +119,14 @@ label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 .search svg + input[type=search] { padding-left: 2.5rem; }
 .search-form { margin-bottom: 1rem; flex-wrap: wrap; }
 .search-form input { flex: 1 1 220px; width: auto; }
+.search-form select { flex: 0 1 260px; width: auto; }
 
 /* ── Catálogo ── */
 .page-head .search { flex: 1 1 100%; }
+.chips { display: flex; gap: .5rem; overflow-x: auto; padding: .1rem 0 .6rem; margin-bottom: .4rem; scrollbar-width: thin; }
+.chip { flex: none; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: .45rem .95rem; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip:hover { border-color: var(--primary); }
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .product-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: .75rem; }
 .product-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); }
 .product-photo { position: relative; aspect-ratio: 4 / 3; background: #f3f4f6; display: grid; place-items: center; }

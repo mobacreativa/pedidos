@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import { formatMoney } from "@/lib/money";
-import type { Product } from "@/lib/products";
+import type { Category, Product } from "@/lib/products";
 import { useDraft } from "../draft";
 import QtyInput from "../qty-input";
 import { matches } from "../search";
 
-export default function Catalog({ userId, products }: { userId: number; products: Product[] }) {
+export default function Catalog({ userId, products, categories }: { userId: number; products: Product[]; categories: Category[] }) {
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<number | null>(null);
   const { draft, add } = useDraft(userId);
-  const visible = products.filter((p) => matches(query, p.name, p.reference, p.description));
+  // Solo se muestran pestañas de categorías que tengan algún producto
+  const tabs = categories.filter((c) => products.some((p) => p.category_id === c.id));
+  const visible = products.filter(
+    (p) => (category === null || p.category_id === category) && matches(query, p.name, p.reference, p.description)
+  );
 
   return (
     <>
@@ -27,6 +32,18 @@ export default function Catalog({ userId, products }: { userId: number; products
           />
         </div>
       </div>
+      {tabs.length > 1 && (
+        <div className="chips" role="tablist" aria-label="Categorías">
+          <button role="tab" aria-selected={category === null} className={`chip ${category === null ? "on" : ""}`} onClick={() => setCategory(null)}>
+            Todas
+          </button>
+          {tabs.map((c) => (
+            <button key={c.id} role="tab" aria-selected={category === c.id} className={`chip ${category === c.id ? "on" : ""}`} onClick={() => setCategory(c.id)}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
       <p className="muted small">
         {visible.length} {visible.length === 1 ? "producto" : "productos"}
         {query && ` para «${query}»`}
@@ -38,7 +55,11 @@ export default function Catalog({ userId, products }: { userId: number; products
         ))}
         {!visible.length && (
           <div className="empty">
-            {products.length ? "No hay productos que coincidan con la búsqueda." : "Todavía no hay productos disponibles."}
+            {products.length
+              ? "No hay productos que coincidan con la búsqueda."
+              : categories.length
+                ? "Todavía no hay productos disponibles."
+                : "Tu cuenta todavía no tiene productos asignados. Ponte en contacto con nosotros."}
           </div>
         )}
       </div>

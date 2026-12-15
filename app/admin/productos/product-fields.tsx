@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-type Values = { name?: string; reference?: string | null; description?: string | null; price?: number | null; active?: boolean; image?: string | null };
+type Values = { category_id?: number | null; name?: string; reference?: string | null; description?: string | null; price?: number | null; active?: boolean; image?: string | null };
 
-export default function ProductFields({ product = {} }: { product?: Values }) {
+export default function ProductFields({ product = {}, categories }: { product?: Values; categories: { id: number; name: string }[] }) {
   const [preview, setPreview] = useState<string | null>(product.image ?? null);
   const [removed, setRemoved] = useState(false);
   return (
@@ -36,6 +36,14 @@ export default function ProductFields({ product = {} }: { product?: Values }) {
       </div>
       <div className="fields">
         <label>Nombre *<input name="name" required maxLength={200} defaultValue={product.name ?? ""} /></label>
+        <label>
+          Categoría *
+          <select name="category_id" required defaultValue={product.category_id ?? ""}>
+            <option value="" disabled>Elige una categoría…</option>
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <span className="hint">Solo lo verán los clientes que tengan esta categoría.</span>
+        </label>
         <div className="grid-2">
           <label>Referencia<input name="reference" maxLength={80} defaultValue={product.reference ?? ""} /></label>
           <label>

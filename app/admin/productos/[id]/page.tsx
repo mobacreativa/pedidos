@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { listProducts } from "@/lib/products";
+import { listCategories, listProducts } from "@/lib/products";
 import ActionForm, { ConfirmButton } from "../../action-form";
 import { deleteProduct, updateProduct } from "../../actions";
 import ProductFields from "../product-fields";
@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Editar producto" };
 export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const id = Number((await params).id);
-  const product = (await listProducts({ onlyActive: false })).find((p) => p.id === id);
+  const [products, categories] = await Promise.all([listProducts(), listCategories()]);
+  const product = products.find((p) => p.id === id);
   if (!product) notFound();
   return (
     <>
@@ -24,7 +25,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
         <section className="card narrow">
           <ActionForm action={updateProduct} submit="Guardar cambios">
             <input type="hidden" name="id" value={product.id} />
-            <ProductFields product={product} />
+            <ProductFields product={product} categories={categories} />
           </ActionForm>
         </section>
         <section className="card narrow danger-zone">

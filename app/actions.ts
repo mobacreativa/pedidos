@@ -7,7 +7,9 @@ import { VAT_RATE } from "@/lib/config";
 import { computeTotals } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import { sendOrderEmails } from "@/lib/notify";
-import { verifyPassword } from "@/lib/password";
+import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
+import { mailConfigured } from "@/lib/mail";
+import { consumeReset, findResetUser, sendResetLink } from "@/lib/reset";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -40,6 +42,62 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   redirect(homeFor(user));
 }
 
+// ───────────── Recuperar contraseña ─────────────
+
+const resetRequests = new Map<string, { count: number; until: number }>();
+const RESET_SENT =
+  "Si los datos corresponden a una cuenta, te hemos enviado un correo con un enlace para elegir una nueva contraseña. Revisa también la carpeta de spam.";
+
+export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {
+  const login = String(form.get("login") ?? "").trim().toLowerCase();
+  if (!login) return { error: "Escribe tu usuario o tu correo electrónico." };
+  if (!mailConfigured())
+    return { error: "Ahora mismo no podemos enviar correos. Ponte en contacto con nosotros para que te cambiemos la contraseña." };
+
+  // Como mucho 3 solicitudes cada 15 minutos por usuario/correo
+  const now = Date.now();
+  const entry = resetRequests.get(login);
+  const count = entry && entry.until > now ? entry.count : 0;
+  if (count >= 3) return { ok: RESET_SENT };
+  resetRequests.set(login, { count: count + 1, until: entry && entry.until > now ? entry.until : now + 15 * 60_000 });
+
+  const { rows } = await getPool().query<{ id: number; email: string; name: string }>(
+    "SELECT id::int AS id, email, name FROM users WHERE (email = $1 OR username = $1) AND active LIMIT 1",
+    [login]
+  );
+  if (rows[0]) {
+    try {
+      await sendResetLink(rows[0]);
+    } catch (error) {
+      console.error("Error enviando el correo para recuperar la contraseña", error);
+    }
+  }
+  // Mismo mensaje exista o no la cuenta, para no revelar qué usuarios hay
+  return { ok: RESET_SENT };
+}
+
+export async function resetPassword(_: FormState, form: FormData): Promise<FormState> {
+  const token = String(form.get("token") ?? "");
+  const password = String(form.get("password") ?? "");
+  if (password.length < MIN_PASSWORD_LENGTH) return { error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
+  if (password !== String(form.get("password2") ?? "")) return { error: "Las contraseñas no coinciden." };
+  const user = await findResetUser(token);
+  if (!user || !(await consumeReset(token)))
+    return { error: "El enlace ya no es válido o ha caducado. Vuelve a pedir uno nuevo." };
+
+  const pool = getPool();
+  await pool.query("UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1", [user.id, await hashPassword(password)]);
+  // Se cierran todas las sesiones abiertas y se invalidan otros enlaces pendientes
+  await pool.query("DELETE FROM sessions WHERE user_id = $1", [user.id]);
+  await pool.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [user.id]);
+  attempts.delete(user.email);
+  if (user.username) attempts.delete(user.username);
+
+  const { rows } = await pool.query<User>("SELECT id::int AS id, role FROM users WHERE id = $1", [user.id]);
+  await createSession(user.id);
+  redirect(homeFor(rows[0]));
+}
+
 export async function logout() {
   await destroySession();
   redirect("/");
@@ -66,8 +124,10 @@ export async function confirmOrder(input: { items: { productId: number; quantity
   try {
     await client.query("BEGIN");
     const products = await client.query<{ id: number; name: string; reference: string | null; price: number | null }>(
-      "SELECT id::int AS id, name, reference, price::float8 AS price FROM products WHERE active AND id = ANY($1::bigint[])",
-      [[...merged.keys()]]
+      `SELECT id::int AS id, name, reference, price::float8 AS price FROM products
+        WHERE active AND id = ANY($1::bigint[])
+          AND ($2 OR category_id IN (SELECT category_id FROM user_categories WHERE user_id = $3))`,
+      [[...merged.keys()], user.role === "admin", user.id]
     );
     if (products.rows.length !== merged.size) {
       await client.query("ROLLBACK");

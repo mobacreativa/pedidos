@@ -20,6 +20,23 @@ const USERNAME_ERROR = "El usuario de acceso debe tener entre 3 y 60 caracteres:
 
 const USERNAME_RE = /^[a-z0-9._-]{3,60}$/;
 
+const isForeignKeyViolation = (e: unknown) => (e as { code?: string })?.code === "23503";
+
+/** Ids de categoría marcados en el formulario (casillas «categories»). */
+function categoryIds(form: FormData) {
+  return [...new Set(form.getAll("categories").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+}
+
+async function saveUserCategories(userId: number, ids: number[]) {
+  const pool = getPool();
+  await pool.query("DELETE FROM user_categories WHERE user_id = $1", [userId]);
+  if (ids.length)
+    await pool.query(
+      "INSERT INTO user_categories (user_id, category_id) SELECT $1, id FROM categories WHERE id = ANY($2::bigint[]) ON CONFLICT DO NOTHING",
+      [userId, ids]
+    );
+}
+
 function userFields(form: FormData) {
   return {
     username: requiredText(form, "username", 60).toLowerCase(),
@@ -51,6 +68,7 @@ export async function createUser(_: FormState, form: FormData): Promise<FormStat
       [f.username, f.email, await hashPassword(password), f.role, f.name, f.company, f.tax_id, f.phone, f.address]
     );
     id = rows[0].id;
+    await saveUserCategories(id, categoryIds(form));
   } catch (e) {
     if (isUniqueViolation(e)) return { error: duplicateMessage(e) };
     throw e;
@@ -79,6 +97,7 @@ export async function updateUser(_: FormState, form: FormData): Promise<FormStat
     if (isUniqueViolation(e)) return { error: duplicateMessage(e) };
     throw e;
   }
+  await saveUserCategories(id, categoryIds(form));
   if (!active) await getPool().query("DELETE FROM sessions WHERE user_id = $1", [id]);
   revalidatePath("/admin/usuarios");
   return { ok: "Datos guardados." };
@@ -132,6 +151,7 @@ function productFields(form: FormData) {
     description: optionalText(form, "description", 2000),
     price: parsePrice(String(form.get("price") ?? "")),
     active: form.get("active") === "on",
+    category_id: Number(form.get("category_id")) || null,
   };
 }
 
@@ -140,13 +160,19 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
   const f = productFields(form);
   if (!f.name) return { error: "El nombre es obligatorio." };
   if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
+  if (!f.category_id) return { error: "Elige la categoría del producto." };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
-  await getPool().query(
-    `INSERT INTO products (name, reference, description, price, active, image, image_type, image_version)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-    [f.name, f.reference, f.description, f.price, f.active, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
-  );
+  try {
+    await getPool().query(
+      `INSERT INTO products (name, reference, description, price, active, category_id, image, image_type, image_version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+      [f.name, f.reference, f.description, f.price, f.active, f.category_id, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
+    );
+  } catch (e) {
+    if (isForeignKeyViolation(e)) return { error: "La categoría elegida ya no existe." };
+    throw e;
+  }
   revalidatePath("/admin/productos");
   revalidatePath("/catalogo");
   redirect("/admin/productos?creado=1");
@@ -158,12 +184,19 @@ export async function updateProduct(_: FormState, form: FormData): Promise<FormS
   const f = productFields(form);
   if (!f.name) return { error: "El nombre es obligatorio." };
   if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
+  if (!f.category_id) return { error: "Elige la categoría del producto." };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
   const pool = getPool();
-  await pool.query("UPDATE products SET name=$2, reference=$3, description=$4, price=$5, active=$6, updated_at=NOW() WHERE id=$1", [
-    id, f.name, f.reference, f.description, f.price, f.active,
-  ]);
+  try {
+    await pool.query(
+      "UPDATE products SET name=$2, reference=$3, description=$4, price=$5, active=$6, category_id=$7, updated_at=NOW() WHERE id=$1",
+      [id, f.name, f.reference, f.description, f.price, f.active, f.category_id]
+    );
+  } catch (e) {
+    if (isForeignKeyViolation(e)) return { error: "La categoría elegida ya no existe." };
+    throw e;
+  }
   if (image) {
     await pool.query("UPDATE products SET image=$2, image_type=$3, image_version=image_version+1 WHERE id=$1", [id, image.data, image.type]);
   } else if (form.get("remove_image") === "on") {
@@ -206,24 +239,27 @@ export async function importProduct(form: FormData): Promise<ImportResult> {
   const reference = optionalText(form, "reference", 80);
   const description = optionalText(form, "description", 2000);
   const price = parsePrice(String(form.get("price") ?? ""));
+  const categoryId = Number(form.get("category_id")) || null;
   if (!name) return { status: "error", message: "Sin nombre" };
+  if (!categoryId) return { status: "error", message: "Falta la categoría" };
   if (Number.isNaN(price)) return { status: "error", message: "Precio no válido" };
   const image = await readImage(form);
   if (!image) return { status: "error", message: "Falta la foto" };
   if ("error" in image) return { status: "error", message: image.error };
 
   const pool = getPool();
+  // Un mismo nombre puede existir en varias categorías: se busca dentro de la categoría elegida
   const updated = await pool.query(
     `UPDATE products SET image=$2, image_type=$3, image_version=image_version+1, price=COALESCE($4, price),
             reference=COALESCE($5, reference), description=COALESCE($6, description), updated_at=NOW()
-      WHERE id = (SELECT id FROM products WHERE lower(name) = lower($1) ORDER BY id LIMIT 1)`,
-    [name, image.data, image.type, price, reference, description]
+      WHERE id = (SELECT id FROM products WHERE lower(name) = lower($1) AND category_id = $7 ORDER BY id LIMIT 1)`,
+    [name, image.data, image.type, price, reference, description, categoryId]
   );
   let status: ImportResult["status"] = "updated";
   if (!updated.rowCount) {
     await pool.query(
-      `INSERT INTO products (name, reference, description, price, image, image_type, image_version) VALUES ($1,$2,$3,$4,$5,$6,1)`,
-      [name, reference, description, price, image.data, image.type]
+      `INSERT INTO products (name, reference, description, price, category_id, image, image_type, image_version) VALUES ($1,$2,$3,$4,$5,$6,$7,1)`,
+      [name, reference, description, price, categoryId, image.data, image.type]
     );
     status = "created";
   }

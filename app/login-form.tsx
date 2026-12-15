@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { login } from "./actions";
 
@@ -19,6 +20,7 @@ export default function LoginForm() {
       <button className="btn btn-primary btn-block" disabled={pending}>
         {pending ? "Entrando…" : "Entrar"}
       </button>
+      <Link href="/recuperar" className="link-center">¿Has olvidado tu contraseña?</Link>
     </form>
   );
 }

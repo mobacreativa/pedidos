@@ -9,7 +9,9 @@ type UserValues = {
   role?: string;
 };
 
-export default function UserFields({ user = {} }: { user?: UserValues }) {
+type Category = { id: number; name: string };
+
+export default function UserFields({ user = {}, categories, selected = [] }: { user?: UserValues; categories: Category[]; selected?: number[] }) {
   return (
     <div className="grid-2">
       <label>
@@ -34,6 +36,16 @@ export default function UserFields({ user = {} }: { user?: UserValues }) {
         </select>
       </label>
       <label className="span-2">Dirección de entrega<textarea name="address" rows={2} maxLength={1000} defaultValue={user.address ?? ""} /></label>
+      <fieldset className="span-2 categories-field">
+        <legend>Productos que puede ver</legend>
+        {categories.map((c) => (
+          <label key={c.id} className="check">
+            <input type="checkbox" name="categories" value={c.id} defaultChecked={selected.includes(c.id)} />
+            {c.name}
+          </label>
+        ))}
+        <span className="hint">El cliente solo verá y podrá pedir los productos de las categorías marcadas. Los administradores ven todas.</span>
+      </fieldset>
     </div>
   );
 }

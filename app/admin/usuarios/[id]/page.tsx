@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getPool } from "@/db/postgres";
 import { requireAdmin, type User } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { listCategories, userCategoryIds } from "@/lib/products";
 import ActionForm, { ConfirmButton } from "../../action-form";
 import { deleteUser, setUserPassword, updateUser } from "../../actions";
 import UserFields from "../user-fields";
@@ -21,6 +22,7 @@ export default async function EditUserPage({ params, searchParams }: { params: P
   const user = rows[0];
   if (!user) notFound();
   const isSelf = user.id === admin.id;
+  const [categories, selected] = await Promise.all([listCategories(), userCategoryIds(user.id)]);
 
   return (
     <>
@@ -38,7 +40,7 @@ export default async function EditUserPage({ params, searchParams }: { params: P
           <h2>Datos</h2>
           <ActionForm action={updateUser} submit="Guardar cambios">
             <input type="hidden" name="id" value={user.id} />
-            <UserFields user={user} />
+            <UserFields user={user} categories={categories} selected={selected} />
             <label className="check">
               <input type="checkbox" name="active" defaultChecked={user.active} disabled={isSelf} />
               {isSelf && <input type="hidden" name="active" value="on" />}

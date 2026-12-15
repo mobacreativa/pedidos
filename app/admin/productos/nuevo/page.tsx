@@ -2,11 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ActionForm from "../../action-form";
 import { createProduct } from "../../actions";
+import { requireAdmin } from "@/lib/auth";
+import { listCategories } from "@/lib/products";
 import ProductFields from "../product-fields";
 
 export const metadata: Metadata = { title: "Nuevo producto" };
 
-export default function NewProductPage() {
+export default async function NewProductPage() {
+  await requireAdmin();
+  const categories = await listCategories();
   return (
     <>
       <div className="page-head">
@@ -15,7 +19,7 @@ export default function NewProductPage() {
       </div>
       <section className="card narrow">
         <ActionForm action={createProduct} submit="Crear producto" pendingText="Creando…">
-          <ProductFields />
+          <ProductFields categories={categories} />
         </ActionForm>
       </section>
     </>

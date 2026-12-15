@@ -2,16 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/money";
-import { listProducts } from "@/lib/products";
+import { listCategories, listProducts } from "@/lib/products";
 import { matches } from "../../(cliente)/search";
 
 export const metadata: Metadata = { title: "Productos" };
 
-export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; creado?: string; guardado?: string }> }) {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; cat?: string; creado?: string; guardado?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
-  const products = (await listProducts({ onlyActive: false })).filter((p) => matches(q, p.name, p.reference, p.description));
+  const cat = sp.cat ? Number(sp.cat) : undefined; // 0 = sin categoría
+  const [all, categories] = await Promise.all([
+    listProducts({ categoryId: Number.isInteger(cat) ? cat : undefined }),
+    listCategories(),
+  ]);
+  const products = all.filter((p) => matches(q, p.name, p.reference, p.description));
   return (
     <>
       <div className="page-head">
@@ -25,6 +30,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       {sp.guardado && <p className="notice success">Cambios guardados.</p>}
       <p className="muted small">{products.length} {products.length === 1 ? "producto" : "productos"}</p>
       <form className="search search-form">
+        <select name="cat" defaultValue={sp.cat ?? ""} aria-label="Categoría">
+          <option value="">Todas las categorías</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          <option value="0">Sin categoría</option>
+        </select>
         <input type="search" name="q" defaultValue={q} placeholder="Buscar por nombre o referencia…" aria-label="Buscar productos" />
         <button className="btn btn-ghost btn-sm">Buscar</button>
       </form>
@@ -38,6 +48,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             <div className="line-info">
               <b>{p.name}</b>
               <span className="ref">{p.reference || "Sin referencia"}{p.price !== null && <> · {formatMoney(p.price)}</>}</span>
+              <span className="ref">{p.category ?? "Sin categoría"}</span>
             </div>
             {!p.active && <span className="tag off">Oculto</span>}
           </Link>

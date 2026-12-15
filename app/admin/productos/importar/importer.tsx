@@ -32,8 +32,9 @@ async function shrink(file: File): Promise<Blob> {
 
 type Row = { file: File; result?: ImportResult };
 
-export default function Importer() {
+export default function Importer({ categories }: { categories: { id: number; name: string }[] }) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [category, setCategory] = useState("");
   const [price, setPrice] = useState("1,80");
   const [simple, setSimple] = useState(false);
   const [running, setRunning] = useState(false);
@@ -60,6 +61,7 @@ export default function Importer() {
           if (reference) form.set("reference", reference);
           if (description) form.set("description", description);
           form.set("price", price);
+          form.set("category_id", category);
           form.set("image", await shrink(rows[i].file), rows[i].file.name);
           result = await importProduct(form);
         } catch {
@@ -89,6 +91,15 @@ export default function Importer() {
           }}
         />
         <span className="hint">Puedes seleccionar todas las fotos de la carpeta a la vez (Ctrl+A o Cmd+A en el selector).</span>
+      </label>
+
+      <label>
+        Categoría *
+        <select value={category} onChange={(e) => setCategory(e.target.value)} disabled={running}>
+          <option value="">Elige la categoría de estas fotos…</option>
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <span className="hint">Todos los productos de esta tanda se guardan en esa categoría.</span>
       </label>
 
       <div className="grid-2">
@@ -135,7 +146,7 @@ export default function Importer() {
             </p>
           ) : (
             <div className="row-actions">
-              <button className="btn btn-primary" onClick={start} disabled={running || priceError || parsed.some((p) => !p.name)}>
+              <button className="btn btn-primary" onClick={start} disabled={running || priceError || !category || parsed.some((p) => !p.name)}>
                 {running ? `Importando… ${done}/${rows.length}` : `Importar ${rows.length} ${rows.length === 1 ? "foto" : "fotos"}`}
               </button>
             </div>
