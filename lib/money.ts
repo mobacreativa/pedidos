@@ -7,7 +7,8 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** Importes sin IVA: pedido mínimo, portes pagados a partir de… y gastos de envío por debajo de esa cifra. */
 export const MIN_ORDER_AMOUNT = 150;
-export const FREE_SHIPPING_FROM = 300;
+// Portes pagados en todos los pedidos que alcanzan el mínimo (antes era a partir de 300 €)
+export const FREE_SHIPPING_FROM = MIN_ORDER_AMOUNT;
 export const SHIPPING_COST = 4.99;
 
 /** products: suma de productos · shipping: gastos de envío · subtotal: base imponible (productos + envío). */
