@@ -135,6 +135,7 @@ label.check input { width: 20px; height: 20px; accent-color: var(--primary); }
 .order-terms { text-align: center; margin: .25rem auto 1.5rem; padding: .85rem 1.25rem; max-width: 560px; background: #ffffffcc; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .order-terms p { margin: .15rem 0; font-size: 1.05rem; }
 .order-terms b { color: var(--primary); }
+.order-terms small { color: var(--muted); font-size: .85em; white-space: nowrap; }
 .category-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow); color: var(--ink); text-decoration: none; transition: transform .15s, box-shadow .15s, border-color .15s; }
 a.category-card:hover { transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 12px 30px #1f2a3722; }
 .category-photo { aspect-ratio: 2 / 1; background: #fff; display: grid; place-items: center; padding: .75rem; border-bottom: 1px solid var(--line); }
