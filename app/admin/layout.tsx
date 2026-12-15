@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {!mailConfigured() && (
           <p className="notice warn">
             El envío de correo no está configurado: los pedidos se guardan, pero no se envían por email. Configura
-            RESEND_API_KEY o SMTP_HOST en el servidor.
+            BREVO_API_KEY (o RESEND_API_KEY / SMTP_HOST) en el servidor.
           </p>
         )}
         {children}

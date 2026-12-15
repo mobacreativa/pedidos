@@ -4,14 +4,40 @@ import nodemailer from "nodemailer";
 type Attachment = { filename: string; content: Buffer };
 type Mail = { to: string[]; subject: string; text: string; html: string; attachments: Attachment[] };
 
-export const mailConfigured = () => Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
+export const mailConfigured = () => Boolean(process.env.BREVO_API_KEY || process.env.RESEND_API_KEY || process.env.SMTP_HOST);
 
 const from = () => process.env.MAIL_FROM || process.env.SMTP_USER || "pedidos@example.com";
 // A dónde van las respuestas de los clientes (p. ej. info@mobacreativa.com)
 const replyTo = () => process.env.MAIL_REPLY_TO?.trim() || undefined;
 
-/** Envía con Resend (API HTTP) si hay RESEND_API_KEY; si no, por SMTP. */
+/** «Nombre <correo@dominio>» → { name, email } */
+function parseAddress(value: string) {
+  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(value);
+  return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: value.trim() };
+}
+
+/** Envía con Brevo o Resend (API HTTP) si hay clave; si no, por SMTP. */
 export async function sendMail(mail: Mail) {
+  if (process.env.BREVO_API_KEY) {
+    const reply = replyTo();
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": process.env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        sender: parseAddress(from()),
+        to: mail.to.map((email) => ({ email })),
+        replyTo: reply ? parseAddress(reply) : undefined,
+        subject: mail.subject,
+        htmlContent: mail.html,
+        textContent: mail.text,
+        attachment: mail.attachments.length
+          ? mail.attachments.map((a) => ({ name: a.filename, content: a.content.toString("base64") }))
+          : undefined,
+      }),
+    });
+    if (!res.ok) throw new Error(`Brevo ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    return;
+  }
   if (process.env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
