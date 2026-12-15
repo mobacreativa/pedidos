@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getPool } from "@/db/postgres";
 import { createSession, destroySession, homeFor, requireUser, type User } from "@/lib/auth";
 import { VAT_RATE } from "@/lib/config";
-import { computeTotals } from "@/lib/money";
+import { computeTotals, formatMoney, MIN_ORDER_AMOUNT } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import { sendOrderEmails } from "@/lib/notify";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
@@ -142,6 +142,10 @@ export async function confirmOrder(input: { items: { productId: number; quantity
     const totalUnits = [...merged.values()].reduce((a, b) => a + b, 0);
     // Los precios salen siempre de la base de datos, nunca del navegador
     const totals = computeTotals([...merged].map(([id, quantity]) => ({ quantity, price: byId.get(id)!.price })), VAT_RATE);
+    if ((totals?.subtotal ?? 0) < MIN_ORDER_AMOUNT) {
+      await client.query("ROLLBACK");
+      return { ok: false, error: `El pedido mínimo es de ${formatMoney(MIN_ORDER_AMOUNT)} (sin IVA). Ahora llevas ${formatMoney(totals?.subtotal ?? 0)}.` };
+    }
     const order = await client.query<{ id: number }>(
       `INSERT INTO orders (user_id, customer_name, customer_company, customer_email, customer_phone, customer_address, notes, total_units,
                            subtotal, vat_rate, vat_amount, total)

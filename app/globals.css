@@ -58,6 +58,7 @@ img { display: block; max-width: 100%; }
 .notice.success { background: #dcfce7; color: #14532d; }
 .notice.error { background: #fee2e2; color: #7f1d1d; }
 .notice.warn { background: #fef3c7; color: #78350f; }
+.notice.info { background: #e0f2fe; color: #0c4a6e; }
 
 /* ── Formularios ── */
 .form { display: flex; flex-direction: column; gap: 1rem; }

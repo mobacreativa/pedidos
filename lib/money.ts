@@ -8,6 +8,10 @@ const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export type Totals = { subtotal: number; vatRate: number; vatAmount: number; total: number };
 
 /** Importes de un pedido. Las líneas sin precio no suman. Devuelve null si ninguna línea tiene precio. */
+/** Importe mínimo del pedido y a partir del cual los portes son gratis (base imponible, sin IVA). */
+export const MIN_ORDER_AMOUNT = 150;
+export const FREE_SHIPPING_FROM = 300;
+
 export function computeTotals(lines: { quantity: number; price: number | null }[], vatRate: number): Totals | null {
   const priced = lines.filter((l) => l.price !== null);
   if (!priced.length) return null;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { formatMoney, FREE_SHIPPING_FROM, MIN_ORDER_AMOUNT } from "@/lib/money";
 import { categorySummaries } from "@/lib/products";
 
 export const metadata: Metadata = { title: "Productos" };
@@ -12,8 +13,8 @@ export default async function CatalogHome() {
   return (
     <>
       <div className="order-terms">
-        <p>Pedido mínimo: <b>150 €</b></p>
-        <p>Portes pagados a partir de <b>300 €</b></p>
+        <p>Pedido mínimo: <b>{formatMoney(MIN_ORDER_AMOUNT)}</b></p>
+        <p>Portes pagados a partir de <b>{formatMoney(FREE_SHIPPING_FROM)}</b></p>
       </div>
       {categories.length ? (
         <div className="category-grid">
