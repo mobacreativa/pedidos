@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { categorySummaries } from "@/lib/products";
 
@@ -9,8 +8,6 @@ export const metadata: Metadata = { title: "Productos" };
 export default async function CatalogHome() {
   const user = await requireUser();
   const categories = await categorySummaries(user);
-  // Con una sola categoría no hace falta portada: se entra directamente a sus productos
-  if (categories.length === 1) redirect(`/catalogo/${categories[0].id}`);
 
   return (
     <>

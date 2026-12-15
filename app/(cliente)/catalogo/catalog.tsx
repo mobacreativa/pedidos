@@ -8,7 +8,7 @@ import { useDraft } from "../draft";
 import QtyInput from "../qty-input";
 import { matches } from "../search";
 
-export default function Catalog({ userId, products, title, showBack }: { userId: number; products: Product[]; title: string; showBack: boolean }) {
+export default function Catalog({ userId, products, title, showBack = false }: { userId: number; products: Product[]; title: string; showBack?: boolean }) {
   const [query, setQuery] = useState("");
   const { draft, add } = useDraft(userId);
   const visible = products.filter((p) => matches(query, p.name, p.reference, p.description));

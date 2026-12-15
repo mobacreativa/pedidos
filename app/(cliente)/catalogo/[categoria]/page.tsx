@@ -13,5 +13,5 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
   const category = categories.find((c) => c.id === id);
   if (!category) notFound(); // categoría inexistente o no asignada a este cliente
   const products = await listProducts({ forUser: user, categoryId: id });
-  return <Catalog userId={user.id} products={products} title={category.name} showBack={categories.length > 1} />;
+  return <Catalog userId={user.id} products={products} title={category.name} showBack />;
 }
