@@ -7,6 +7,8 @@ type Mail = { to: string[]; subject: string; text: string; html: string; attachm
 export const mailConfigured = () => Boolean(process.env.RESEND_API_KEY || process.env.SMTP_HOST);
 
 const from = () => process.env.MAIL_FROM || process.env.SMTP_USER || "pedidos@example.com";
+// A dónde van las respuestas de los clientes (p. ej. info@mobacreativa.com)
+const replyTo = () => process.env.MAIL_REPLY_TO?.trim() || undefined;
 
 /** Envía con Resend (API HTTP) si hay RESEND_API_KEY; si no, por SMTP. */
 export async function sendMail(mail: Mail) {
@@ -17,6 +19,7 @@ export async function sendMail(mail: Mail) {
       body: JSON.stringify({
         from: from(),
         to: mail.to,
+        reply_to: replyTo(),
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
@@ -35,7 +38,7 @@ export async function sendMail(mail: Mail) {
     // Útil si el certificado del servidor de correo no coincide con SMTP_HOST (p. ej. «localhost» en cPanel)
     tls: process.env.SMTP_TLS_INSECURE === "true" ? { rejectUnauthorized: false } : undefined,
   });
-  await transport.sendMail({ from: from(), ...mail, to: mail.to.join(", ") });
+  await transport.sendMail({ from: from(), replyTo: replyTo(), ...mail, to: mail.to.join(", ") });
 }
 
 export const escapeHtml = (s: string) =>
