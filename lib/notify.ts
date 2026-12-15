@@ -17,6 +17,7 @@ function body(order: Order, intro: string) {
     .join("");
   const totals = order.total !== null
     ? `<table style="margin-left:auto;font-size:14px;border-collapse:collapse">
+${order.shipping_cost !== null ? `<tr><td style="padding:3px 10px;color:#666">Gastos de envío</td><td style="padding:3px 10px;text-align:right">${order.shipping_cost ? formatMoney(order.shipping_cost) : "Gratis"}</td></tr>` : ""}
 <tr><td style="padding:3px 10px;color:#666">Base imponible</td><td style="padding:3px 10px;text-align:right">${formatMoney(order.subtotal ?? 0)}</td></tr>
 <tr><td style="padding:3px 10px;color:#666">IVA (${order.vat_rate} %)</td><td style="padding:3px 10px;text-align:right">${formatMoney(order.vat_amount ?? 0)}</td></tr>
 <tr><td style="padding:6px 10px;border-top:2px solid #222"><b>Total</b></td><td style="padding:6px 10px;border-top:2px solid #222;text-align:right"><b>${formatMoney(order.total)}</b></td></tr></table>`
@@ -26,6 +27,7 @@ function body(order: Order, intro: string) {
 <p style="color:#666;margin:0 0 18px">${escapeHtml(formatDate(order.created_at))}</p>
 <p>${escapeHtml(intro)}</p>
 <p><b>${escapeHtml(order.customer_company || order.customer_name)}</b><br>${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}</p>
+${order.customer_address || order.customer_phone ? `<p><b>Envío:</b><br>${escapeHtml(order.customer_address ?? "").replace(/\n/g, "<br>")}${order.customer_phone ? `<br>Tel.: ${escapeHtml(order.customer_phone)}` : ""}</p>` : ""}
 <table style="border-collapse:collapse;width:100%;font-size:14px;border-top:1px solid #ddd">${rows}</table>
 <p style="text-align:right;color:#666">Total unidades: ${order.total_units}</p>
 ${totals}
@@ -35,13 +37,16 @@ ${order.notes ? `<p><b>Observaciones:</b><br>${escapeHtml(order.notes).replace(/
     `${APP_NAME} · Pedido ${order.order_number} (${formatDate(order.created_at)})`,
     intro,
     "",
+    ...(order.customer_address ? [`Envío: ${order.customer_address.replace(/\n/g, ", ")}`] : []),
+    ...(order.customer_phone ? [`Tel.: ${order.customer_phone}`] : []),
+    "",
     ...order.items.map((i) => `${i.quantity} x ${i.product_name}${i.product_reference ? ` [${i.product_reference}]` : ""}${
       i.unit_price !== null ? ` · ${formatMoney(i.unit_price)} = ${formatMoney(i.unit_price * i.quantity)}` : ""
     }`),
     "",
     `Total unidades: ${order.total_units}`,
     ...(order.total !== null
-      ? [`Base imponible: ${formatMoney(order.subtotal ?? 0)}`, `IVA (${order.vat_rate} %): ${formatMoney(order.vat_amount ?? 0)}`, `TOTAL: ${formatMoney(order.total)}`]
+      ? [...(order.shipping_cost !== null ? [`Gastos de envío: ${order.shipping_cost ? formatMoney(order.shipping_cost) : "Gratis"}`] : []), `Base imponible: ${formatMoney(order.subtotal ?? 0)}`, `IVA (${order.vat_rate} %): ${formatMoney(order.vat_amount ?? 0)}`, `TOTAL: ${formatMoney(order.total)}`]
       : []),
     order.notes ? `\nObservaciones:\n${order.notes}` : "",
   ].join("\n");

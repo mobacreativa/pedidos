@@ -9,6 +9,7 @@ import { getOrder } from "@/lib/orders";
 import { sendOrderEmails } from "@/lib/notify";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
 import { mailConfigured } from "@/lib/mail";
+import { validPhone } from "@/lib/phone";
 import { consumeReset, findResetUser, sendResetLink } from "@/lib/reset";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -107,7 +108,11 @@ export type ConfirmResult =
   | { ok: true; orderId: number; orderNumber: string; email: "sent" | "failed" | "skipped" }
   | { ok: false; error: string };
 
-export async function confirmOrder(input: { items: { productId: number; quantity: number }[]; notes?: string }): Promise<ConfirmResult> {
+export async function confirmOrder(input: {
+  items: { productId: number; quantity: number }[];
+  notes?: string;
+  shipping?: { address?: string; phone?: string };
+}): Promise<ConfirmResult> {
   const user = await requireUser();
   const merged = new Map<number, number>();
   for (const item of input.items ?? []) {
@@ -117,6 +122,10 @@ export async function confirmOrder(input: { items: { productId: number; quantity
   }
   if (!merged.size) return { ok: false, error: "El pedido está vacío." };
   const notes = String(input.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 2000) || null;
+  const shippingAddress = String(input.shipping?.address ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 500);
+  const shippingPhone = String(input.shipping?.phone ?? "").trim().slice(0, 30);
+  if (!shippingAddress) return { ok: false, error: "Indica la dirección de envío." };
+  if (!validPhone(shippingPhone)) return { ok: false, error: "Indica un teléfono de contacto válido." };
 
   const pool = getPool();
   const client = await pool.connect();
@@ -142,16 +151,16 @@ export async function confirmOrder(input: { items: { productId: number; quantity
     const totalUnits = [...merged.values()].reduce((a, b) => a + b, 0);
     // Los precios salen siempre de la base de datos, nunca del navegador
     const totals = computeTotals([...merged].map(([id, quantity]) => ({ quantity, price: byId.get(id)!.price })), VAT_RATE);
-    if ((totals?.subtotal ?? 0) < MIN_ORDER_AMOUNT) {
+    if ((totals?.products ?? 0) < MIN_ORDER_AMOUNT) {
       await client.query("ROLLBACK");
-      return { ok: false, error: `El pedido mínimo es de ${formatMoney(MIN_ORDER_AMOUNT)} (sin IVA). Ahora llevas ${formatMoney(totals?.subtotal ?? 0)}.` };
+      return { ok: false, error: `El pedido mínimo es de ${formatMoney(MIN_ORDER_AMOUNT)} (sin IVA). Ahora llevas ${formatMoney(totals?.products ?? 0)}.` };
     }
     const order = await client.query<{ id: number }>(
       `INSERT INTO orders (user_id, customer_name, customer_company, customer_email, customer_phone, customer_address, notes, total_units,
-                           subtotal, vat_rate, vat_amount, total)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id::int AS id`,
-      [user.id, user.name, user.company, user.email, user.phone, user.address, notes, totalUnits,
-       totals?.subtotal ?? null, totals?.vatRate ?? null, totals?.vatAmount ?? null, totals?.total ?? null]
+                           subtotal, vat_rate, vat_amount, total, shipping_cost)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id::int AS id`,
+      [user.id, user.name, user.company, user.email, shippingPhone, shippingAddress, notes, totalUnits,
+       totals?.subtotal ?? null, totals?.vatRate ?? null, totals?.vatAmount ?? null, totals?.total ?? null, totals?.shipping ?? null]
     );
     orderId = order.rows[0].id;
     const year = new Date().getFullYear();

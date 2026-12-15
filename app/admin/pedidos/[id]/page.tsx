@@ -55,6 +55,9 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
                 <tr><td colSpan={priced ? 4 : 2}>Total unidades</td><td className="num"><b>{order.total_units}</b></td></tr>
                 {order.total !== null && (
                   <>
+                    {order.shipping_cost !== null && (
+                      <tr><td colSpan={priced ? 4 : 2}>Gastos de envío</td><td className="num">{order.shipping_cost ? formatMoney(order.shipping_cost) : "Gratis"}</td></tr>
+                    )}
                     <tr><td colSpan={priced ? 4 : 2}>Base imponible</td><td className="num">{formatMoney(order.subtotal ?? 0)}</td></tr>
                     <tr><td colSpan={priced ? 4 : 2}>IVA ({order.vat_rate} %)</td><td className="num">{formatMoney(order.vat_amount ?? 0)}</td></tr>
                     <tr><td colSpan={priced ? 4 : 2}><b>Total</b></td><td className="num"><b>{formatMoney(order.total)}</b></td></tr>
@@ -76,9 +79,16 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             {order.customer_company && <b>{order.customer_company}</b>}
             <span>{order.customer_name}</span>
             <a href={`mailto:${order.customer_email}`}>{order.customer_email}</a>
-            {order.customer_phone && <a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>}
-            {order.customer_address && <span className="pre">{order.customer_address}</span>}
           </div>
+          {(order.customer_address || order.customer_phone) && (
+            <>
+              <h2>Envío</h2>
+              <div className="customer-box">
+                {order.customer_address && <span className="pre">{order.customer_address}</span>}
+                {order.customer_phone && <a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>}
+              </div>
+            </>
+          )}
           <dl>
             <dt>Fecha</dt><dd>{formatDate(order.created_at)}</dd>
             <dt>Email</dt><dd><EmailTag status={order.email_status} /></dd>

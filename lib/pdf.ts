@@ -86,16 +86,30 @@ export async function orderPdf(order: Order) {
     order.customer_company,
     order.customer_name,
     order.customer_email,
-    order.customer_phone,
-    order.customer_address,
   ].filter(Boolean) as string[];
+  const shipLines = [
+    ...(order.customer_address ?? "").split("\n").map((s) => s.trim()).filter(Boolean),
+    order.customer_phone ? `Tel.: ${order.customer_phone}` : "",
+  ].filter(Boolean);
+  // Dos columnas: cliente a la izquierda y envío a la derecha
+  const colW = (W - 2 * M - 20) / 2, shipX = M + colW + 20;
+  const top = y;
+  page.drawText(clean("ENVÍO"), { x: shipX, y: y + 15, size: 8, font: bold, color: muted });
   for (const [i, value] of clientLines.entries()) {
-    for (const l of wrap(value, i === 0 ? bold : regular, 10, W - 2 * M)) {
+    for (const l of wrap(value, i === 0 ? bold : regular, 10, colW)) {
       text(l, M, 10, i === 0 ? bold : regular);
       y -= 14;
     }
   }
-  y -= 16;
+  const leftEnd = y;
+  y = top;
+  for (const value of shipLines) {
+    for (const l of wrap(value, regular, 10, colW)) {
+      text(l, shipX, 10, regular);
+      y -= 14;
+    }
+  }
+  y = Math.min(y, leftEnd) - 16;
 
   // Tabla de productos
   // Columnas: con precios se añaden «Precio» e «Importe» a la derecha
@@ -145,6 +159,12 @@ export async function orderPdf(order: Order) {
   y -= 18;
   if (order.total !== null) {
     const rows: [string, string, boolean][] = [
+      ...(order.shipping_cost !== null
+        ? ([
+            ["Productos", formatMoney(Math.round(((order.subtotal ?? 0) - order.shipping_cost) * 100) / 100), false],
+            ["Gastos de envío", order.shipping_cost ? formatMoney(order.shipping_cost) : "Gratis", false],
+          ] as [string, string, boolean][])
+        : []),
       ["Base imponible", formatMoney(order.subtotal ?? 0), false],
       [`IVA (${String(order.vat_rate ?? 0).replace(".", ",")} %)`, formatMoney(order.vat_amount ?? 0), false],
       ["TOTAL", formatMoney(order.total), true],
