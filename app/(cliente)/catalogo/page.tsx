@@ -11,8 +11,9 @@ export default async function CatalogHome() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Productos</h1>
+      <div className="order-terms">
+        <p>Pedido mínimo: <b>150 €</b></p>
+        <p>Portes pagados a partir de <b>300 €</b></p>
       </div>
       {categories.length ? (
         <div className="category-grid">
