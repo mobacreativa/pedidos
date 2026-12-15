@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-type Values = { category_id?: number | null; name?: string; reference?: string | null; description?: string | null; price?: number | null; active?: boolean; image?: string | null };
+type Values = { min_quantity?: number; category_id?: number | null; name?: string; reference?: string | null; description?: string | null; price?: number | null; active?: boolean; image?: string | null };
 
 export default function ProductFields({ product = {}, categories }: { product?: Values; categories: { id: number; name: string }[] }) {
   const [preview, setPreview] = useState<string | null>(product.image ?? null);
@@ -51,6 +51,11 @@ export default function ProductFields({ product = {}, categories }: { product?: 
             <input name="price" inputMode="decimal" placeholder="Ej.: 1,80" defaultValue={product.price != null ? String(product.price.toFixed(2)).replace(".", ",") : ""} />
           </label>
         </div>
+        <label>
+          Pedido mínimo (unidades)
+          <input name="min_quantity" type="number" inputMode="numeric" min={1} max={100000} required defaultValue={product.min_quantity ?? 1} />
+          <span className="hint">El cliente no podrá pedir menos de esta cantidad. 1 = sin mínimo.</span>
+        </label>
         <label>Descripción<textarea name="description" rows={3} maxLength={2000} defaultValue={product.description ?? ""} /></label>
         <label className="check">
           <input type="checkbox" name="active" defaultChecked={product.active ?? true} />

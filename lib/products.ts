@@ -10,6 +10,7 @@ export type Product = {
   reference: string | null;
   description: string | null;
   price: number | null; // sin IVA
+  min_quantity: number; // pedido mínimo en unidades
   active: boolean;
   category_id: number | null;
   category: string | null;
@@ -59,7 +60,7 @@ export async function listProducts({ forUser, categoryId }: { forUser?: Pick<Use
     }
   }
   const { rows } = await getPool().query<Omit<Product, "image"> & { has_image: boolean; image_version: number }>(
-    `SELECT p.id::int AS id, p.name, p.reference, p.description, p.price::float8 AS price, p.active,
+    `SELECT p.id::int AS id, p.name, p.reference, p.description, p.price::float8 AS price, p.min_quantity, p.active,
             p.category_id::int AS category_id, c.name AS category, p.image IS NOT NULL AS has_image, p.image_version
        FROM products p LEFT JOIN categories c ON c.id = p.category_id
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}

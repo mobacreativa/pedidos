@@ -123,8 +123,8 @@ export async function confirmOrder(input: { items: { productId: number; quantity
   let orderId: number;
   try {
     await client.query("BEGIN");
-    const products = await client.query<{ id: number; name: string; reference: string | null; price: number | null }>(
-      `SELECT id::int AS id, name, reference, price::float8 AS price FROM products
+    const products = await client.query<{ id: number; name: string; reference: string | null; price: number | null; min_quantity: number }>(
+      `SELECT id::int AS id, name, reference, price::float8 AS price, min_quantity FROM products
         WHERE active AND id = ANY($1::bigint[])
           AND ($2 OR category_id IN (SELECT category_id FROM user_categories WHERE user_id = $3))`,
       [[...merged.keys()], user.role === "admin", user.id]
@@ -133,8 +133,13 @@ export async function confirmOrder(input: { items: { productId: number; quantity
       await client.query("ROLLBACK");
       return { ok: false, error: "Algún producto ya no está disponible. Revisa tu pedido." };
     }
-    const totalUnits = [...merged.values()].reduce((a, b) => a + b, 0);
     const byId = new Map(products.rows.map((p) => [p.id, p]));
+    const belowMin = [...merged.keys()].map((id) => byId.get(id)!).filter((p) => merged.get(p.id)! < p.min_quantity);
+    if (belowMin.length) {
+      await client.query("ROLLBACK");
+      return { ok: false, error: `Pedido mínimo no alcanzado: ${belowMin.map((p) => `${p.name} (mín. ${p.min_quantity} uds.)`).join(", ")}.` };
+    }
+    const totalUnits = [...merged.values()].reduce((a, b) => a + b, 0);
     // Los precios salen siempre de la base de datos, nunca del navegador
     const totals = computeTotals([...merged].map(([id, quantity]) => ({ quantity, price: byId.get(id)!.price })), VAT_RATE);
     const order = await client.query<{ id: number }>(

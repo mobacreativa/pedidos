@@ -47,7 +47,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
             </div>
             <div className="line-info">
               <b>{p.name}</b>
-              <span className="ref">{p.reference || "Sin referencia"}{p.price !== null && <> · {formatMoney(p.price)}</>}</span>
+              <span className="ref">{p.reference || "Sin referencia"}{p.price !== null && <> · {formatMoney(p.price)}</>}{p.min_quantity > 1 && <> · mín. {p.min_quantity} uds.</>}</span>
               <span className="ref">{p.category ?? "Sin categoría"}</span>
             </div>
             {!p.active && <span className="tag off">Oculto</span>}

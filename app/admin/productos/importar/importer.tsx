@@ -35,6 +35,7 @@ type Row = { file: File; result?: ImportResult };
 export default function Importer({ categories }: { categories: { id: number; name: string }[] }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [category, setCategory] = useState("");
+  const [minQty, setMinQty] = useState("1");
   const [price, setPrice] = useState("1,80");
   const [simple, setSimple] = useState(false);
   const [running, setRunning] = useState(false);
@@ -62,6 +63,7 @@ export default function Importer({ categories }: { categories: { id: number; nam
           if (description) form.set("description", description);
           form.set("price", price);
           form.set("category_id", category);
+          form.set("min_quantity", minQty);
           form.set("image", await shrink(rows[i].file), rows[i].file.name);
           result = await importProduct(form);
         } catch {
@@ -107,6 +109,10 @@ export default function Importer({ categories }: { categories: { id: number; nam
           Precio sin IVA para todas (€)
           <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} disabled={running} placeholder="Vacío = sin precio" />
           {priceError && <span className="hint" style={{ color: "var(--danger)" }}>Escribe el precio así: 1,80</span>}
+        </label>
+        <label>
+          Pedido mínimo para todas (unidades)
+          <input type="number" inputMode="numeric" min={1} value={minQty} onChange={(e) => setMinQty(e.target.value)} disabled={running} />
         </label>
         <label className="check" style={{ alignSelf: "end", minHeight: 46 }}>
           <input type="checkbox" checked={simple} onChange={(e) => setSimple(e.target.checked)} disabled={running} />

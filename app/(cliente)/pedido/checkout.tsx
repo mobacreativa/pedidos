@@ -20,6 +20,7 @@ export default function Checkout({ userId, products, vatRate, customer }: { user
   const lines = Object.entries(draft).map(([id, quantity]) => ({ id, quantity, product: byId.get(id) }));
   const available = lines.filter((l) => l.product);
   const missing = lines.filter((l) => !l.product);
+  const belowMin = available.filter((l) => l.quantity < l.product!.min_quantity);
   const units = available.reduce((a, l) => a + l.quantity, 0);
   const totals = computeTotals(available.map((l) => ({ quantity: l.quantity, price: l.product!.price })), vatRate);
 
@@ -77,12 +78,15 @@ export default function Checkout({ userId, products, vatRate, customer }: { user
                   <div className="line-info">
                     <b>{product!.name}</b>
                     {product!.reference && <span className="ref">{product!.reference}</span>}
+                    {product!.min_quantity > 1 && (
+                      <span className={`small ${quantity < product!.min_quantity ? "danger-text" : "muted"}`}>Pedido mínimo: {product!.min_quantity} uds.</span>
+                    )}
                     {product!.price !== null && (
                       <span className="small muted">{quantity} × {formatMoney(product!.price)} = <b className="ink">{formatMoney(product!.price * quantity)}</b></span>
                     )}
                   </div>
                   <div className="line-qty">
-                    <QtyInput value={quantity} onChange={(n) => set(Number(id), n)} label={`Cantidad de ${product!.name}`} />
+                    <QtyInput value={quantity} onChange={(n) => set(Number(id), n)} min={product!.min_quantity} label={`Cantidad de ${product!.name}`} />
                     <button className="link danger" onClick={() => set(Number(id), 0)}>Quitar</button>
                   </div>
                 </li>
@@ -122,8 +126,13 @@ export default function Checkout({ userId, products, vatRate, customer }: { user
               Observaciones (opcional)
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} rows={3} placeholder="Indicaciones de entrega, personalizaciones…" />
             </label>
+            {belowMin.length > 0 && (
+              <p className="notice warn">
+                Sube la cantidad de {belowMin.map((l) => `${l.product!.name} (mín. ${l.product!.min_quantity})`).join(", ")} para poder confirmar.
+              </p>
+            )}
             {result && !result.ok && <p className="notice error" role="alert">{result.error}</p>}
-            <button className="btn btn-primary btn-block btn-lg" disabled={pending || !available.length} onClick={submit}>
+            <button className="btn btn-primary btn-block btn-lg" disabled={pending || !available.length || belowMin.length > 0} onClick={submit}>
               {pending ? "Enviando pedido…" : "Confirmar pedido"}
             </button>
             <button className="link muted small" onClick={() => confirm("¿Vaciar el pedido?") && clear()}>Vaciar pedido</button>

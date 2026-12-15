@@ -144,6 +144,14 @@ async function readImage(form: FormData): Promise<{ data: Buffer; type: string }
   return { data, type };
 }
 
+/** Pedido mínimo: entero de 1 a 100000; vacío = 1. NaN si no es válido. */
+function parseMin(value: FormDataEntryValue | null) {
+  const raw = String(value ?? "").trim();
+  if (!raw) return 1;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : NaN;
+}
+
 function productFields(form: FormData) {
   return {
     name: requiredText(form, "name", 200),
@@ -152,6 +160,7 @@ function productFields(form: FormData) {
     price: parsePrice(String(form.get("price") ?? "")),
     active: form.get("active") === "on",
     category_id: Number(form.get("category_id")) || null,
+    min_quantity: parseMin(form.get("min_quantity")),
   };
 }
 
@@ -161,13 +170,14 @@ export async function createProduct(_: FormState, form: FormData): Promise<FormS
   if (!f.name) return { error: "El nombre es obligatorio." };
   if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
   if (!f.category_id) return { error: "Elige la categoría del producto." };
+  if (Number.isNaN(f.min_quantity)) return { error: "El pedido mínimo debe ser un número entero de 1 en adelante." };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
   try {
     await getPool().query(
-      `INSERT INTO products (name, reference, description, price, active, category_id, image, image_type, image_version)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [f.name, f.reference, f.description, f.price, f.active, f.category_id, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
+      `INSERT INTO products (name, reference, description, price, active, category_id, min_quantity, image, image_type, image_version)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [f.name, f.reference, f.description, f.price, f.active, f.category_id, f.min_quantity, image?.data ?? null, image?.type ?? null, image ? 1 : 0]
     );
   } catch (e) {
     if (isForeignKeyViolation(e)) return { error: "La categoría elegida ya no existe." };
@@ -185,13 +195,14 @@ export async function updateProduct(_: FormState, form: FormData): Promise<FormS
   if (!f.name) return { error: "El nombre es obligatorio." };
   if (Number.isNaN(f.price)) return { error: "El precio no es válido. Escríbelo así: 1,80" };
   if (!f.category_id) return { error: "Elige la categoría del producto." };
+  if (Number.isNaN(f.min_quantity)) return { error: "El pedido mínimo debe ser un número entero de 1 en adelante." };
   const image = await readImage(form);
   if (image && "error" in image) return { error: image.error };
   const pool = getPool();
   try {
     await pool.query(
-      "UPDATE products SET name=$2, reference=$3, description=$4, price=$5, active=$6, category_id=$7, updated_at=NOW() WHERE id=$1",
-      [id, f.name, f.reference, f.description, f.price, f.active, f.category_id]
+      "UPDATE products SET name=$2, reference=$3, description=$4, price=$5, active=$6, category_id=$7, min_quantity=$8, updated_at=NOW() WHERE id=$1",
+      [id, f.name, f.reference, f.description, f.price, f.active, f.category_id, f.min_quantity]
     );
   } catch (e) {
     if (isForeignKeyViolation(e)) return { error: "La categoría elegida ya no existe." };
@@ -240,7 +251,9 @@ export async function importProduct(form: FormData): Promise<ImportResult> {
   const description = optionalText(form, "description", 2000);
   const price = parsePrice(String(form.get("price") ?? ""));
   const categoryId = Number(form.get("category_id")) || null;
+  const minQuantity = parseMin(form.get("min_quantity"));
   if (!name) return { status: "error", message: "Sin nombre" };
+  if (Number.isNaN(minQuantity)) return { status: "error", message: "Pedido mínimo no válido" };
   if (!categoryId) return { status: "error", message: "Falta la categoría" };
   if (Number.isNaN(price)) return { status: "error", message: "Precio no válido" };
   const image = await readImage(form);
@@ -251,15 +264,15 @@ export async function importProduct(form: FormData): Promise<ImportResult> {
   // Un mismo nombre puede existir en varias categorías: se busca dentro de la categoría elegida
   const updated = await pool.query(
     `UPDATE products SET image=$2, image_type=$3, image_version=image_version+1, price=COALESCE($4, price),
-            reference=COALESCE($5, reference), description=COALESCE($6, description), updated_at=NOW()
+            reference=COALESCE($5, reference), description=COALESCE($6, description), min_quantity=$8, updated_at=NOW()
       WHERE id = (SELECT id FROM products WHERE lower(name) = lower($1) AND category_id = $7 ORDER BY id LIMIT 1)`,
-    [name, image.data, image.type, price, reference, description, categoryId]
+    [name, image.data, image.type, price, reference, description, categoryId, minQuantity]
   );
   let status: ImportResult["status"] = "updated";
   if (!updated.rowCount) {
     await pool.query(
-      `INSERT INTO products (name, reference, description, price, category_id, image, image_type, image_version) VALUES ($1,$2,$3,$4,$5,$6,$7,1)`,
-      [name, reference, description, price, categoryId, image.data, image.type]
+      `INSERT INTO products (name, reference, description, price, category_id, min_quantity, image, image_type, image_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,1)`,
+      [name, reference, description, price, categoryId, minQuantity, image.data, image.type]
     );
     status = "created";
   }

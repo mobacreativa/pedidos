@@ -49,7 +49,8 @@ export default function Catalog({ userId, products, title, showBack = false }: {
 }
 
 function ProductCard({ product, inDraft, onAdd }: { product: Product; inDraft: number; onAdd: (q: number) => void }) {
-  const [qty, setQty] = useState(1);
+  const min = product.min_quantity;
+  const [qty, setQty] = useState(min);
   const [flash, setFlash] = useState(false);
   return (
     <article className="product-card">
@@ -69,13 +70,14 @@ function ProductCard({ product, inDraft, onAdd }: { product: Product; inDraft: n
         {product.price !== null && (
           <p className="price">{formatMoney(product.price)} <small>+ IVA</small></p>
         )}
+        {min > 1 && <p className="min-qty">Pedido mínimo: {min} uds.</p>}
         <div className="product-actions">
-          <QtyInput value={qty} onChange={setQty} label={`Cantidad de ${product.name}`} />
+          <QtyInput value={qty} onChange={setQty} min={min} label={`Cantidad de ${product.name}`} />
           <button
             className={`btn ${flash ? "btn-success" : "btn-primary"}`}
             onClick={() => {
               onAdd(qty);
-              setQty(1);
+              setQty(min);
               setFlash(true);
               setTimeout(() => setFlash(false), 1200);
             }}
