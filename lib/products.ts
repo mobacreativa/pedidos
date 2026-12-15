@@ -71,3 +71,27 @@ export async function listProducts({ forUser, categoryId }: { forUser?: Pick<Use
     image: has_image ? `/api/productos/${p.id}/imagen?v=${image_version}` : null,
   }));
 }
+
+export type CategorySummary = Category & { count: number; image: string | null };
+
+/** Categorías del usuario con el nº de productos visibles y una foto de muestra (la del primer producto con foto). */
+export async function categorySummaries(user: Pick<User, "id" | "role">): Promise<CategorySummary[]> {
+  const { rows } = await getPool().query<Category & { count: number; image_id: number | null; image_version: number | null }>(
+    `SELECT c.id::int AS id, c.name,
+            (SELECT COUNT(*)::int FROM products p WHERE p.category_id = c.id AND p.active) AS count,
+            s.id::int AS image_id, s.image_version
+       FROM categories c
+       LEFT JOIN LATERAL (
+         SELECT p.id, p.image_version FROM products p
+          WHERE p.category_id = c.id AND p.active AND p.image IS NOT NULL
+          ORDER BY lower(p.name), p.id LIMIT 1
+       ) s ON TRUE
+      WHERE $1 OR c.id IN (SELECT category_id FROM user_categories WHERE user_id = $2)
+      ORDER BY c.position, lower(c.name)`,
+    [user.role === "admin", user.id]
+  );
+  return rows.map(({ image_id, image_version, ...c }) => ({
+    ...c,
+    image: image_id ? `/api/productos/${image_id}/imagen?v=${image_version}` : null,
+  }));
+}

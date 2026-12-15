@@ -1,26 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { formatMoney } from "@/lib/money";
-import type { Category, Product } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { useDraft } from "../draft";
 import QtyInput from "../qty-input";
 import { matches } from "../search";
 
-export default function Catalog({ userId, products, categories }: { userId: number; products: Product[]; categories: Category[] }) {
+export default function Catalog({ userId, products, title, showBack }: { userId: number; products: Product[]; title: string; showBack: boolean }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<number | null>(null);
   const { draft, add } = useDraft(userId);
-  // Solo se muestran pestañas de categorías que tengan algún producto
-  const tabs = categories.filter((c) => products.some((p) => p.category_id === c.id));
-  const visible = products.filter(
-    (p) => (category === null || p.category_id === category) && matches(query, p.name, p.reference, p.description)
-  );
+  const visible = products.filter((p) => matches(query, p.name, p.reference, p.description));
 
   return (
     <>
+      {showBack && <Link href="/catalogo" className="back-link">← Todas las categorías</Link>}
       <div className="page-head">
-        <h1>Productos</h1>
+        <h1>{title}</h1>
         <div className="search">
           <svg viewBox="0 0 24 24" aria-hidden><path d="m21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z" /></svg>
           <input
@@ -32,18 +29,6 @@ export default function Catalog({ userId, products, categories }: { userId: numb
           />
         </div>
       </div>
-      {tabs.length > 1 && (
-        <div className="chips" role="tablist" aria-label="Categorías">
-          <button role="tab" aria-selected={category === null} className={`chip ${category === null ? "on" : ""}`} onClick={() => setCategory(null)}>
-            Todas
-          </button>
-          {tabs.map((c) => (
-            <button key={c.id} role="tab" aria-selected={category === c.id} className={`chip ${category === c.id ? "on" : ""}`} onClick={() => setCategory(c.id)}>
-              {c.name}
-            </button>
-          ))}
-        </div>
-      )}
       <p className="muted small">
         {visible.length} {visible.length === 1 ? "producto" : "productos"}
         {query && ` para «${query}»`}
@@ -55,11 +40,7 @@ export default function Catalog({ userId, products, categories }: { userId: numb
         ))}
         {!visible.length && (
           <div className="empty">
-            {products.length
-              ? "No hay productos que coincidan con la búsqueda."
-              : categories.length
-                ? "Todavía no hay productos disponibles."
-                : "Tu cuenta todavía no tiene productos asignados. Ponte en contacto con nosotros."}
+            {products.length ? "No hay productos que coincidan con la búsqueda." : "Todavía no hay productos en esta categoría."}
           </div>
         )}
       </div>
