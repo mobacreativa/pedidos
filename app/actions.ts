@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getPool } from "@/db/postgres";
-import { createSession, destroySession, getCurrentUser, homeFor, requireUser, type User } from "@/lib/auth";
+import { createSession, destroySession, getCurrentUser, homeFor, recordLogin, requireUser, type User } from "@/lib/auth";
 import { VAT_RATE } from "@/lib/config";
 import { computeTotals, formatMoney, MIN_ORDER_AMOUNT } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
@@ -41,6 +41,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   }
   attempts.delete(email);
   await createSession(user.id);
+  await recordLogin(user.id);
   redirect(homeFor(user));
 }
 
@@ -100,6 +101,7 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
 
   const { rows } = await pool.query<User>("SELECT id::int AS id, role, must_change_password FROM users WHERE id = $1", [user.id]);
   await createSession(user.id);
+  await recordLogin(user.id);
   redirect(homeFor(rows[0]));
 }
 

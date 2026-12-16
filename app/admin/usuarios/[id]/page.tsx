@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPool } from "@/db/postgres";
 import { requireAdmin, type User } from "@/lib/auth";
+import { formatDate } from "@/lib/config";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password";
 import { listCategories, userCategoryIds } from "@/lib/products";
 import ActionForm, { ConfirmButton } from "../../action-form";
@@ -15,8 +16,8 @@ export default async function EditUserPage({ params, searchParams }: { params: P
   const admin = await requireAdmin();
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
-  const { rows } = await getPool().query<User>(
-    "SELECT id::int AS id, username, email, role, name, company, tax_id, phone, address, active, must_change_password FROM users WHERE id = $1",
+  const { rows } = await getPool().query<User & { last_login_at: Date | null; login_count: number }>(
+    "SELECT id::int AS id, username, email, role, name, company, tax_id, phone, address, active, must_change_password, last_login_at, login_count FROM users WHERE id = $1",
     [id]
   );
   const user = rows[0];
@@ -33,6 +34,11 @@ export default async function EditUserPage({ params, searchParams }: { params: P
           <Link href="/admin/usuarios" className="btn btn-ghost btn-sm">← Volver</Link>
         </div>
       </div>
+      <p className="muted small">
+        {user.last_login_at
+          ? <>Último acceso: <b>{formatDate(user.last_login_at)}</b> · {user.login_count} {user.login_count === 1 ? "acceso" : "accesos"}</>
+          : <>Todavía no ha entrado nunca en la web.</>}
+      </p>
       {(await searchParams).creado && <p className="notice success">Usuario creado. Ya puede entrar con su usuario de acceso (o su correo) y la contraseña indicada.</p>}
 
       <div className="stack">

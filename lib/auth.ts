@@ -41,6 +41,11 @@ export async function createSession(userId: number) {
   });
 }
 
+/** Anota un acceso del usuario (inicio de sesión). */
+export async function recordLogin(userId: number) {
+  await getPool().query("UPDATE users SET last_login_at = NOW(), login_count = login_count + 1 WHERE id = $1", [userId]);
+}
+
 export async function destroySession() {
   const store = await cookies();
   const token = store.get(COOKIE)?.value;
