@@ -22,6 +22,7 @@ export type Order = {
   email_status: "pending" | "sent" | "failed" | "skipped";
   email_error: string | null;
   created_at: Date;
+  cancelled_at: Date | null;
   items: OrderItem[];
 };
 
@@ -30,7 +31,7 @@ export async function getOrder(id: number): Promise<Order | null> {
   const { rows } = await pool.query<Omit<Order, "items">>(
     `SELECT id::int AS id, order_number, user_id::int AS user_id, customer_name, customer_company, customer_email,
             customer_phone, customer_tax_id, customer_address, notes, total_units,
-            subtotal::float8 AS subtotal, shipping_cost::float8 AS shipping_cost, vat_rate::float8 AS vat_rate, vat_amount::float8 AS vat_amount, total::float8 AS total, email_status, email_error, created_at
+            subtotal::float8 AS subtotal, shipping_cost::float8 AS shipping_cost, vat_rate::float8 AS vat_rate, vat_amount::float8 AS vat_amount, total::float8 AS total, email_status, email_error, created_at, cancelled_at
        FROM orders WHERE id = $1`,
     [id]
   );

@@ -245,6 +245,35 @@ export async function resendOrderEmail(_: FormState, form: FormData): Promise<Fo
   return { error: "No se pudo enviar el correo. Revisa la configuración." };
 }
 
+/** Anula un pedido: se conserva, marcado como anulado. Se puede reactivar. */
+export async function cancelOrder(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  await getPool().query("UPDATE orders SET cancelled_at = NOW() WHERE id = $1 AND cancelled_at IS NULL", [id]);
+  revalidatePath("/admin/pedidos");
+  revalidatePath(`/admin/pedidos/${id}`);
+  revalidatePath("/mis-pedidos");
+}
+
+export async function reactivateOrder(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  await getPool().query("UPDATE orders SET cancelled_at = NULL WHERE id = $1", [id]);
+  revalidatePath("/admin/pedidos");
+  revalidatePath(`/admin/pedidos/${id}`);
+  revalidatePath("/mis-pedidos");
+}
+
+/** Elimina el pedido y sus líneas para siempre. */
+export async function deleteOrder(form: FormData) {
+  await requireAdmin();
+  const id = Number(form.get("id"));
+  await getPool().query("DELETE FROM orders WHERE id = $1", [id]);
+  revalidatePath("/admin/pedidos");
+  revalidatePath("/mis-pedidos");
+  redirect("/admin/pedidos?eliminado=1");
+}
+
 // ───────────── Importación masiva de fotos ─────────────
 
 export type ImportResult = { status: "created" | "updated" | "error"; message?: string };

@@ -49,6 +49,10 @@ img { display: block; max-width: 100%; }
 .tag.ok { background: #dcfce7; color: #166534; }
 .tag.off { background: #f3f4f6; color: #6b7280; }
 .tag.error { background: #fee2e2; color: #991b1b; }
+.row-cancelled td { color: var(--muted); }
+.row-cancelled td b { text-decoration: line-through; }
+.order-manage { margin-top: 1.25rem; display: flex; flex-direction: column; gap: .75rem; align-items: flex-start; }
+.order-manage h2, .order-manage p { margin: 0; }
 .tag.dark { background: var(--ink); color: #fff; }
 .row-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .row-actions.center { justify-content: center; }

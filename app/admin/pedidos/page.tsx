@@ -9,16 +9,16 @@ import EmailTag from "./email-tag";
 export const metadata: Metadata = { title: "Pedidos" };
 
 const PAGE = 50;
-type Row = { id: number; order_number: string; created_at: Date; customer_name: string; customer_company: string | null; total_units: number; lines: number; email_status: string; total: number | null };
+type Row = { id: number; order_number: string; created_at: Date; customer_name: string; customer_company: string | null; total_units: number; lines: number; email_status: string; total: number | null; cancelled_at: Date | null };
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; cliente?: string; p?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; cliente?: string; p?: string; eliminado?: string }> }) {
   await requireStaff();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const clientId = Number(sp.cliente) || null;
   const page = Math.max(1, Number(sp.p) || 1);
   const { rows } = await getPool().query<Row & { total_count: number }>(
-    `SELECT o.id::int AS id, o.order_number, o.created_at, o.customer_name, o.customer_company, o.total_units, o.total::float8 AS total, o.email_status,
+    `SELECT o.id::int AS id, o.order_number, o.created_at, o.customer_name, o.customer_company, o.total_units, o.total::float8 AS total, o.email_status, o.cancelled_at,
             (SELECT COUNT(*)::int FROM order_items i WHERE i.order_id = o.id) AS lines,
             COUNT(*) OVER ()::int AS total_count
        FROM orders o
@@ -44,13 +44,17 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <button className="btn btn-ghost btn-sm">Buscar</button>
         {(q || clientId) && <Link href="/admin/pedidos" className="btn btn-ghost btn-sm">Quitar filtros</Link>}
       </form>
+      {sp.eliminado && <p className="notice success" role="status">Pedido eliminado.</p>}
       <div className="table-wrap card">
         <table className="table">
           <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th className="num">Productos</th><th className="num">Unidades</th><th className="num">Total</th><th>Email</th><th></th></tr></thead>
           <tbody>
             {rows.map((o) => (
-              <tr key={o.id}>
-                <td data-label="Pedido"><Link href={`/admin/pedidos/${o.id}`}><b>{o.order_number}</b></Link></td>
+              <tr key={o.id} className={o.cancelled_at ? "row-cancelled" : undefined}>
+                <td data-label="Pedido">
+                  <Link href={`/admin/pedidos/${o.id}`}><b>{o.order_number}</b></Link>
+                  {o.cancelled_at && <> <span className="tag error">Anulado</span></>}
+                </td>
                 <td data-label="Fecha">{formatDate(o.created_at)}</td>
                 <td data-label="Cliente"><div><b>{o.customer_company || o.customer_name}</b>{o.customer_company && <div className="muted small">{o.customer_name}</div>}</div></td>
                 <td data-label="Productos" className="num">{o.lines}</td>

@@ -77,6 +77,11 @@ export async function orderPdf(order: Order) {
   y -= 18;
   const date = formatDate(order.created_at);
   page.drawText(date, { x: W - M - regular.widthOfTextAtSize(date, 10), y, size: 10, font: regular, color: muted });
+  if (order.cancelled_at) {
+    y -= 18;
+    const label = `ANULADO el ${formatDate(order.cancelled_at)}`;
+    page.drawText(clean(label), { x: W - M - bold.widthOfTextAtSize(clean(label), 11), y, size: 11, font: bold, color: rgb(0.75, 0.1, 0.1) });
+  }
   y = logoTop - logo - 18;
 
   // Cliente
