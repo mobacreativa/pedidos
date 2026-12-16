@@ -12,7 +12,7 @@ export type User = {
   id: number;
   username: string | null;
   email: string;
-  role: "admin" | "client";
+  role: "admin" | "client" | "viewer";
   name: string;
   company: string | null;
   tax_id: string | null;
@@ -65,10 +65,20 @@ export async function requireUser() {
   return user;
 }
 
+/** Rol «viewer»: entra al backoffice solo para consultar pedidos (sin editar nada). */
+export const isStaff = (user: User) => user.role === "admin" || user.role === "viewer";
+
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") redirect("/catalogo");
+  if (user.role !== "admin") redirect(homeFor(user));
   return user;
 }
 
-export const homeFor = (user: User) => (user.role === "admin" ? "/admin/pedidos" : "/catalogo");
+/** Administrador o consulta de pedidos. */
+export async function requireStaff() {
+  const user = await requireUser();
+  if (!isStaff(user)) redirect(homeFor(user));
+  return user;
+}
+
+export const homeFor = (user: User) => (isStaff(user) ? "/admin/pedidos" : "/catalogo");

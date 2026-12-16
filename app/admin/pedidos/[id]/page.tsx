@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
@@ -12,7 +12,8 @@ import EmailTag from "../email-tag";
 export const metadata: Metadata = { title: "Pedido" };
 
 export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const user = await requireStaff();
+  const isAdmin = user.role === "admin";
   const id = Number((await params).id);
   const order = Number.isInteger(id) ? await getOrder(id) : null;
   if (!order) notFound();
@@ -95,10 +96,12 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
             <dt>Email</dt><dd><EmailTag status={order.email_status} /></dd>
           </dl>
           {order.email_error && order.email_status === "failed" && <p className="notice error small">{order.email_error}</p>}
-          {order.user_id && <Link className="link small" href={`/admin/usuarios/${order.user_id}`}>Ver ficha del cliente →</Link>}
-          <ActionForm action={resendOrderEmail} submit="Reenviar correo" pendingText="Enviando…" className="compact">
-            <input type="hidden" name="id" value={order.id} />
-          </ActionForm>
+          {isAdmin && order.user_id && <Link className="link small" href={`/admin/usuarios/${order.user_id}`}>Ver ficha del cliente →</Link>}
+          {isAdmin && (
+            <ActionForm action={resendOrderEmail} submit="Reenviar correo" pendingText="Enviando…" className="compact">
+              <input type="hidden" name="id" value={order.id} />
+            </ActionForm>
+          )}
         </aside>
       </div>
     </>

@@ -46,7 +46,7 @@ function userFields(form: FormData) {
     tax_id: optionalText(form, "tax_id", 40),
     phone: optionalText(form, "phone", 40),
     address: optionalText(form, "address", 1000),
-    role: form.get("role") === "admin" ? "admin" : "client",
+    role: form.get("role") === "admin" ? "admin" : form.get("role") === "viewer" ? "viewer" : "client",
   };
 }
 

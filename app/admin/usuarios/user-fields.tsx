@@ -32,6 +32,7 @@ export default function UserFields({ user = {}, categories, selected = [] }: { u
         Rol
         <select name="role" defaultValue={user.role ?? "client"}>
           <option value="client">Cliente</option>
+          <option value="viewer">Consulta de pedidos (solo lectura)</option>
           <option value="admin">Administrador</option>
         </select>
       </label>

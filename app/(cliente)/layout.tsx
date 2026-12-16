@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
 import { logout } from "../actions";
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  // La cuenta de consulta de pedidos no hace pedidos: va directa al backoffice
+  if (user.role === "viewer") redirect("/admin/pedidos");
   return (
     <div className="shell cliente">
       <header className="topbar">

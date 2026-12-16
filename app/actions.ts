@@ -116,6 +116,7 @@ export async function confirmOrder(input: {
   shipping?: { address?: string; phone?: string };
 }): Promise<ConfirmResult> {
   const user = await requireUser();
+  if (user.role === "viewer") return { ok: false, error: "Esta cuenta es solo de consulta y no puede hacer pedidos." };
   const merged = new Map<number, number>();
   for (const item of input.items ?? []) {
     if (!Number.isInteger(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100000)

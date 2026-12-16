@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPool } from "@/db/postgres";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import EmailTag from "./email-tag";
@@ -12,15 +12,15 @@ const PAGE = 50;
 type Row = { id: number; order_number: string; created_at: Date; customer_name: string; customer_company: string | null; total_units: number; lines: number; email_status: string; total: number | null };
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; cliente?: string; p?: string }> }) {
-  await requireAdmin();
+  await requireStaff();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
   const clientId = Number(sp.cliente) || null;
   const page = Math.max(1, Number(sp.p) || 1);
-  const { rows } = await getPool().query<Row & { total: number }>(
+  const { rows } = await getPool().query<Row & { total_count: number }>(
     `SELECT o.id::int AS id, o.order_number, o.created_at, o.customer_name, o.customer_company, o.total_units, o.total::float8 AS total, o.email_status,
             (SELECT COUNT(*)::int FROM order_items i WHERE i.order_id = o.id) AS lines,
-            COUNT(*) OVER ()::int AS total
+            COUNT(*) OVER ()::int AS total_count
        FROM orders o
       WHERE ($1 = '' OR o.order_number ILIKE '%' || $1 || '%' OR o.customer_name ILIKE '%' || $1 || '%'
              OR o.customer_company ILIKE '%' || $1 || '%' OR o.customer_email ILIKE '%' || $1 || '%')
@@ -28,7 +28,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ORDER BY o.created_at DESC LIMIT ${PAGE} OFFSET $3`,
     [q, clientId, (page - 1) * PAGE]
   );
-  const total = rows[0]?.total ?? 0;
+  const total = rows[0]?.total_count ?? 0;
   const pages = Math.ceil(total / PAGE);
   const link = (p: number) => `/admin/pedidos?${new URLSearchParams({ ...(q && { q }), ...(clientId && { cliente: String(clientId) }), p: String(p) })}`;
 
