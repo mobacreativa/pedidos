@@ -70,12 +70,12 @@ export async function requireUser() {
   return user;
 }
 
-/** Rol «viewer»: entra al backoffice solo para consultar pedidos (sin editar nada). */
+/** Rol «viewer»: cliente que además puede consultar todos los pedidos en el backoffice (sin editar nada). */
 export const isStaff = (user: User) => user.role === "admin" || user.role === "viewer";
 
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") redirect(homeFor(user));
+  if (user.role !== "admin") redirect(user.role === "viewer" ? "/admin/pedidos" : homeFor(user));
   return user;
 }
 
@@ -87,4 +87,4 @@ export async function requireStaff() {
 }
 
 export const homeFor = (user: Pick<User, "role" | "must_change_password">) =>
-  user.must_change_password ? CHANGE_PASSWORD_PATH : user.role === "admin" || user.role === "viewer" ? "/admin/pedidos" : "/catalogo";
+  user.must_change_password ? CHANGE_PASSWORD_PATH : user.role === "admin" ? "/admin/pedidos" : "/catalogo";

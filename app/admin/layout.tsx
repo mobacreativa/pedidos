@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </Link>
         <AdminNav isAdmin={isAdmin} />
         <div className="topbar-end">
-          {isAdmin && <Link href="/catalogo" className="btn btn-ghost btn-sm hide-sm">Ver tienda</Link>}
+          <Link href="/catalogo" className="btn btn-ghost btn-sm hide-sm">Ver tienda</Link>
           <form action={logout}>
             <button className="btn btn-ghost btn-sm" title={`Salir (${admin.email})`}>Salir</button>
           </form>

@@ -39,9 +39,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <td data-label="Cliente"><div><b>{u.company || u.name}</b>{u.company && <div className="muted small">{u.name}</div>}</div></td>
                 <td data-label="Usuario">{u.username ?? <span className="muted">—</span>}</td>
                 <td data-label="Correo" className="break">{u.email}</td>
-                <td data-label="Rol">{u.role === "admin" ? <span className="tag dark">Admin</span> : u.role === "viewer" ? <span className="tag">Consulta</span> : "Cliente"}</td>
+                <td data-label="Rol">{u.role === "admin" ? <span className="tag dark">Admin</span> : u.role === "viewer" ? <>Cliente <span className="tag">+ Consulta</span></> : "Cliente"}</td>
                 <td data-label="Categorías" className="small">
-                  {u.role === "admin" ? <span className="muted">Todas</span> : u.role === "viewer" ? <span className="muted">—</span> : u.categories ?? <span className="tag off">Ninguna</span>}
+                  {u.role === "admin" ? <span className="muted">Todas</span> : u.categories ?? <span className="tag off">Ninguna</span>}
                 </td>
                 <td data-label="Pedidos" className="num">{u.orders}</td>
                 <td data-label="Estado">{u.active ? <span className="tag ok">Activo</span> : <span className="tag off">Desactivado</span>}</td>
