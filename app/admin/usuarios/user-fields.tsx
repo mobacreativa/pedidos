@@ -15,9 +15,12 @@ export default function UserFields({ user = {}, categories, selected = [] }: { u
   return (
     <div className="grid-2">
       <label>
-        Usuario de acceso *
-        <input name="username" required minLength={3} maxLength={60} pattern="[A-Za-z0-9._\-]+" autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={user.username ?? ""} />
-        <span className="hint">Con él entra el cliente. Letras, números, punto, guion o guion bajo, sin espacios.</span>
+        Usuario de acceso
+        <input name="username" minLength={3} maxLength={254} autoCapitalize="none" autoCorrect="off" spellCheck={false} defaultValue={user.username ?? ""} />
+        <span className="hint">
+          Con él entra el cliente. Puede ser su correo electrónico; si lo dejas vacío, se usa el correo. Si no, letras, números,
+          punto, guion o guion bajo, sin espacios.
+        </span>
       </label>
       <label>
         Correo electrónico *

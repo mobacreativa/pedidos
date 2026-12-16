@@ -16,9 +16,26 @@ const duplicateMessage = (e: unknown) =>
   (e as { constraint?: string })?.constraint === "users_username_idx"
     ? "Ese usuario de acceso ya lo tiene otro cliente. Elige otro."
     : "Ya existe otro usuario con ese correo.";
-const USERNAME_ERROR = "El usuario de acceso debe tener entre 3 y 60 caracteres: letras sin tildes, números, punto, guion o guion bajo, sin espacios.";
+const USERNAME_ERROR =
+  "El usuario de acceso debe ser un correo electrónico o tener entre 3 y 60 caracteres: letras sin tildes, números, punto, guion o guion bajo, sin espacios.";
 
 const USERNAME_RE = /^[a-z0-9._-]{3,60}$/;
+
+/** Usuario de acceso válido: un nombre sencillo o un correo electrónico. */
+const validUsername = (username: string) => USERNAME_RE.test(username) || (username.length <= 254 && isEmail(username));
+
+/**
+ * Se entra con el usuario o con el correo, así que un usuario no puede coincidir con el correo
+ * o el usuario de otra cuenta.
+ */
+async function usernameClash(username: string, email: string, id: number | null) {
+  const { rows } = await getPool().query(
+    `SELECT 1 FROM users WHERE ($3::bigint IS NULL OR id <> $3) AND (lower(email) = $1 OR username = $2) LIMIT 1`,
+    [username, email, id]
+  );
+  return rows.length > 0;
+}
+const CLASH_ERROR = "Ese usuario de acceso coincide con el correo o el usuario de otra cuenta. Elige otro.";
 
 const isForeignKeyViolation = (e: unknown) => (e as { code?: string })?.code === "23503";
 
@@ -39,7 +56,8 @@ async function saveUserCategories(userId: number, ids: number[]) {
 
 function userFields(form: FormData) {
   return {
-    username: requiredText(form, "username", 60).toLowerCase(),
+    // Si se deja vacío, el usuario de acceso es el propio correo
+    username: (requiredText(form, "username", 254) || requiredText(form, "email", 254)).toLowerCase(),
     email: requiredText(form, "email", 254).toLowerCase(),
     name: requiredText(form, "name", 160),
     company: optionalText(form, "company", 160),
@@ -57,8 +75,9 @@ export async function createUser(_: FormState, form: FormData): Promise<FormStat
   const f = userFields(form);
   const password = String(form.get("password") ?? "");
   if (!f.name) return { error: "El nombre es obligatorio." };
-  if (!USERNAME_RE.test(f.username)) return { error: USERNAME_ERROR };
+  if (!validUsername(f.username)) return { error: USERNAME_ERROR };
   if (!isEmail(f.email)) return { error: "El correo no es válido." };
+  if (await usernameClash(f.username, f.email, null)) return { error: CLASH_ERROR };
   if (password.length < MIN_PASSWORD_LENGTH) return { error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
   let id: number;
   try {
@@ -83,8 +102,9 @@ export async function updateUser(_: FormState, form: FormData): Promise<FormStat
   const f = userFields(form);
   const active = form.get("active") === "on";
   if (!f.name) return { error: "El nombre es obligatorio." };
-  if (!USERNAME_RE.test(f.username)) return { error: USERNAME_ERROR };
+  if (!validUsername(f.username)) return { error: USERNAME_ERROR };
   if (!isEmail(f.email)) return { error: "El correo no es válido." };
+  if (await usernameClash(f.username, f.email, id)) return { error: CLASH_ERROR };
   if (id === admin.id && (f.role !== "admin" || !active))
     return { error: "No puedes quitarte el rol de administrador ni desactivar tu propia cuenta." };
   try {
