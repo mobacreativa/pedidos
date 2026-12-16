@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatMoney } from "@/lib/money";
 import type { Product } from "@/lib/products";
 import { useDraft } from "../draft";
+import Lightbox from "../lightbox";
 import QtyInput from "../qty-input";
 import { matches } from "../search";
 
@@ -52,17 +53,24 @@ function ProductCard({ product, inDraft, onAdd }: { product: Product; inDraft: n
   const min = product.min_quantity;
   const [qty, setQty] = useState(min);
   const [flash, setFlash] = useState(false);
+  const [zoom, setZoom] = useState(false);
   return (
     <article className="product-card">
       <div className="product-photo">
         {product.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.image} alt={product.name} loading="lazy" />
+          <button type="button" className="zoom-trigger" onClick={() => setZoom(true)} aria-label={`Ver ${product.name} en grande`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={product.image} alt={product.name} loading="lazy" />
+            <span className="zoom-hint" aria-hidden>
+              <svg viewBox="0 0 24 24"><path d="m21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM11 8v6M8 11h6" /></svg>
+            </span>
+          </button>
         ) : (
           <span className="no-photo">Sin foto</span>
         )}
         {inDraft > 0 && <span className="in-draft">En pedido: {inDraft}</span>}
       </div>
+      {zoom && product.image && <Lightbox src={product.image} alt={product.name} onClose={() => setZoom(false)} />}
       <div className="product-body">
         {product.reference && <span className="ref">{product.reference}</span>}
         <h2>{product.name}</h2>
