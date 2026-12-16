@@ -78,6 +78,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <div className="customer-box">
             {order.customer_company && <b>{order.customer_company}</b>}
             <span>{order.customer_name}</span>
+            {order.customer_tax_id && <span>CIF/NIF: {order.customer_tax_id}</span>}
             <a href={`mailto:${order.customer_email}`}>{order.customer_email}</a>
           </div>
           {(order.customer_address || order.customer_phone) && (

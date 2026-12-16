@@ -10,6 +10,7 @@ import { sendOrderEmails } from "@/lib/notify";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
 import { mailConfigured } from "@/lib/mail";
 import { validPhone } from "@/lib/phone";
+import { normalizeTaxId, validTaxId } from "@/lib/tax-id";
 import { consumeReset, findResetUser, sendResetLink } from "@/lib/reset";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -111,6 +112,7 @@ export type ConfirmResult =
 export async function confirmOrder(input: {
   items: { productId: number; quantity: number }[];
   notes?: string;
+  customer?: { name?: string; company?: string; taxId?: string };
   shipping?: { address?: string; phone?: string };
 }): Promise<ConfirmResult> {
   const user = await requireUser();
@@ -124,6 +126,11 @@ export async function confirmOrder(input: {
   const notes = String(input.notes ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 2000) || null;
   const shippingAddress = String(input.shipping?.address ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 500);
   const shippingPhone = String(input.shipping?.phone ?? "").trim().slice(0, 30);
+  const customerName = String(input.customer?.name ?? "").trim().slice(0, 120);
+  const customerCompany = String(input.customer?.company ?? "").trim().slice(0, 160) || null;
+  const customerTaxId = normalizeTaxId(String(input.customer?.taxId ?? "")).slice(0, 40);
+  if (!customerName) return { ok: false, error: "Indica tu nombre y apellidos." };
+  if (!validTaxId(customerTaxId)) return { ok: false, error: "Indica un CIF/NIF válido." };
   if (!shippingAddress) return { ok: false, error: "Indica la dirección de envío." };
   if (!validPhone(shippingPhone)) return { ok: false, error: "Indica un teléfono de contacto válido." };
 
@@ -157,10 +164,10 @@ export async function confirmOrder(input: {
     }
     const order = await client.query<{ id: number }>(
       `INSERT INTO orders (user_id, customer_name, customer_company, customer_email, customer_phone, customer_address, notes, total_units,
-                           subtotal, vat_rate, vat_amount, total, shipping_cost)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id::int AS id`,
-      [user.id, user.name, user.company, user.email, shippingPhone, shippingAddress, notes, totalUnits,
-       totals?.subtotal ?? null, totals?.vatRate ?? null, totals?.vatAmount ?? null, totals?.total ?? null, totals?.shipping ?? null]
+                           subtotal, vat_rate, vat_amount, total, shipping_cost, customer_tax_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id::int AS id`,
+      [user.id, customerName, customerCompany, user.email, shippingPhone, shippingAddress, notes, totalUnits,
+       totals?.subtotal ?? null, totals?.vatRate ?? null, totals?.vatAmount ?? null, totals?.total ?? null, totals?.shipping ?? null, customerTaxId]
     );
     orderId = order.rows[0].id;
     const year = new Date().getFullYear();

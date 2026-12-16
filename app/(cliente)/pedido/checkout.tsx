@@ -6,15 +6,20 @@ import { computeTotals, formatMoney, FREE_SHIPPING_FROM, MIN_ORDER_AMOUNT, SHIPP
 import type { Product } from "@/lib/products";
 import { confirmOrder, type ConfirmResult } from "../../actions";
 import { validPhone } from "@/lib/phone";
+import { validTaxId } from "@/lib/tax-id";
 import { useDraft } from "../draft";
 import QtyInput from "../qty-input";
 
-type Customer = { name: string; company: string | null; email: string };
+type Billing = { name: string; company: string; taxId: string };
 type Shipping = { address: string; phone: string };
 
-export default function Checkout({ userId, products, vatRate, customer, shipping }: { userId: number; products: Product[]; vatRate: number; customer: Customer; shipping: Shipping }) {
+export default function Checkout({ userId, products, vatRate, email, billing, shipping }: { userId: number; products: Product[]; vatRate: number; email: string; billing: Billing; shipping: Shipping }) {
   const { draft, set, clear } = useDraft(userId);
   const [notes, setNotes] = useState("");
+  const [name, setName] = useState(billing.name);
+  const [company, setCompany] = useState(billing.company);
+  const [taxId, setTaxId] = useState(billing.taxId);
+  const billingMissing = !name.trim() || !validTaxId(taxId);
   const [address, setAddress] = useState(shipping.address);
   const [phone, setPhone] = useState(shipping.phone);
   const shippingMissing = !address.trim() || !validPhone(phone);
@@ -38,7 +43,7 @@ export default function Checkout({ userId, products, vatRate, customer, shipping
         <div className="success-icon" aria-hidden>✓</div>
         <h1>¡Pedido confirmado!</h1>
         <p>Tu número de pedido es <b>{result.orderNumber}</b>.</p>
-        {result.email === "sent" && <p className="muted">Te hemos enviado una copia en PDF a <b>{customer.email}</b>.</p>}
+        {result.email === "sent" && <p className="muted">Te hemos enviado una copia en PDF a <b>{email}</b>.</p>}
         {result.email !== "sent" && (
           <p className="notice warn">Hemos recibido el pedido, pero no se ha podido enviar el correo. Puedes descargar el PDF aquí.</p>
         )}
@@ -55,6 +60,7 @@ export default function Checkout({ userId, products, vatRate, customer, shipping
       const res = await confirmOrder({
         items: available.map((l) => ({ productId: Number(l.id), quantity: l.quantity })),
         notes,
+        customer: { name, company, taxId },
         shipping: { address, phone },
       });
       if (res.ok) clear();
@@ -125,12 +131,32 @@ export default function Checkout({ userId, products, vatRate, customer, shipping
                 </>
               )}
             </dl>
-            <div className="customer-box">
-              <span className="label">Cliente</span>
-              {customer.company && <b>{customer.company}</b>}
-              <span>{customer.name}</span>
-              <span>{customer.email}</span>
-            </div>
+            <fieldset className="shipping-box">
+              <legend>Datos del cliente</legend>
+              <label className="form">
+                Nombre y apellidos
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoComplete="name" />
+              </label>
+              <label className="form">
+                <span>
+                  Empresa <span className="muted small">(opcional)</span>
+                </span>
+                <input value={company} onChange={(e) => setCompany(e.target.value)} maxLength={160} autoComplete="organization" />
+              </label>
+              <label className="form">
+                CIF/NIF
+                <input
+                  value={taxId}
+                  onChange={(e) => setTaxId(e.target.value)}
+                  maxLength={20}
+                  required
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  placeholder="Ej.: B12345678"
+                />
+              </label>
+              <span className="small muted">Copia del pedido a <b>{email}</b></span>
+            </fieldset>
             <fieldset className="shipping-box">
               <legend>Datos de envío</legend>
               <label className="form">
@@ -168,6 +194,9 @@ export default function Checkout({ userId, products, vatRate, customer, shipping
                 Sube la cantidad de {belowMin.map((l) => `${l.product!.name} (mín. ${l.product!.min_quantity})`).join(", ")} para poder confirmar.
               </p>
             )}
+            {billingMissing && available.length > 0 && (
+              <p className="notice warn">Indica tu nombre y un CIF/NIF válido para poder confirmar.</p>
+            )}
             {shippingMissing && available.length > 0 && (
               <p className="notice warn">Indica la dirección de envío y un teléfono de contacto para poder confirmar.</p>
             )}
@@ -184,7 +213,7 @@ export default function Checkout({ userId, products, vatRate, customer, shipping
               <p className="notice success">¡Portes pagados!</p>
             )}
             {result && !result.ok && <p className="notice error" role="alert">{result.error}</p>}
-            <button className="btn btn-primary btn-block btn-lg" disabled={pending || !available.length || belowMin.length > 0 || missingAmount > 0 || shippingMissing} onClick={submit}>
+            <button className="btn btn-primary btn-block btn-lg" disabled={pending || !available.length || belowMin.length > 0 || missingAmount > 0 || shippingMissing || billingMissing} onClick={submit}>
               {pending ? "Enviando pedido…" : "Confirmar pedido"}
             </button>
             <button className="link muted small" onClick={() => confirm("¿Vaciar el pedido?") && clear()}>Vaciar pedido</button>

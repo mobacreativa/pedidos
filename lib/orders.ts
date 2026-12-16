@@ -10,6 +10,7 @@ export type Order = {
   customer_company: string | null;
   customer_email: string;
   customer_phone: string | null;
+  customer_tax_id: string | null;
   customer_address: string | null;
   notes: string | null;
   total_units: number;
@@ -28,7 +29,7 @@ export async function getOrder(id: number): Promise<Order | null> {
   const pool = getPool();
   const { rows } = await pool.query<Omit<Order, "items">>(
     `SELECT id::int AS id, order_number, user_id::int AS user_id, customer_name, customer_company, customer_email,
-            customer_phone, customer_address, notes, total_units,
+            customer_phone, customer_tax_id, customer_address, notes, total_units,
             subtotal::float8 AS subtotal, shipping_cost::float8 AS shipping_cost, vat_rate::float8 AS vat_rate, vat_amount::float8 AS vat_amount, total::float8 AS total, email_status, email_error, created_at
        FROM orders WHERE id = $1`,
     [id]

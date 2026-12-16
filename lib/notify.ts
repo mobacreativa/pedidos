@@ -26,7 +26,7 @@ ${order.shipping_cost !== null ? `<tr><td style="padding:3px 10px;color:#666">Ga
 <h2 style="margin:0 0 6px">${escapeHtml(APP_NAME)} · Pedido ${escapeHtml(order.order_number)}</h2>
 <p style="color:#666;margin:0 0 18px">${escapeHtml(formatDate(order.created_at))}</p>
 <p>${escapeHtml(intro)}</p>
-<p><b>${escapeHtml(order.customer_company || order.customer_name)}</b><br>${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}</p>
+<p><b>${escapeHtml(order.customer_company || order.customer_name)}</b><br>${escapeHtml(order.customer_name)} · ${escapeHtml(order.customer_email)}${order.customer_tax_id ? `<br>CIF/NIF: ${escapeHtml(order.customer_tax_id)}` : ""}</p>
 ${order.customer_address || order.customer_phone ? `<p><b>Envío:</b><br>${escapeHtml(order.customer_address ?? "").replace(/\n/g, "<br>")}${order.customer_phone ? `<br>Tel.: ${escapeHtml(order.customer_phone)}` : ""}</p>` : ""}
 <table style="border-collapse:collapse;width:100%;font-size:14px;border-top:1px solid #ddd">${rows}</table>
 <p style="text-align:right;color:#666">Total unidades: ${order.total_units}</p>
@@ -37,6 +37,7 @@ ${order.notes ? `<p><b>Observaciones:</b><br>${escapeHtml(order.notes).replace(/
     `${APP_NAME} · Pedido ${order.order_number} (${formatDate(order.created_at)})`,
     intro,
     "",
+    `Cliente: ${order.customer_company ? `${order.customer_company} · ` : ""}${order.customer_name}${order.customer_tax_id ? ` · CIF/NIF: ${order.customer_tax_id}` : ""}`,
     ...(order.customer_address ? [`Envío: ${order.customer_address.replace(/\n/g, ", ")}`] : []),
     ...(order.customer_phone ? [`Tel.: ${order.customer_phone}`] : []),
     "",

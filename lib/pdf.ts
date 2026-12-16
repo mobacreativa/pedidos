@@ -85,6 +85,7 @@ export async function orderPdf(order: Order) {
   const clientLines = [
     order.customer_company,
     order.customer_name,
+    order.customer_tax_id ? `CIF/NIF: ${order.customer_tax_id}` : null,
     order.customer_email,
   ].filter(Boolean) as string[];
   const shipLines = [
