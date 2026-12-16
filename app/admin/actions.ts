@@ -63,9 +63,9 @@ export async function createUser(_: FormState, form: FormData): Promise<FormStat
   let id: number;
   try {
     const { rows } = await getPool().query<{ id: number }>(
-      `INSERT INTO users (username, email, password_hash, role, name, company, tax_id, phone, address)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::int AS id`,
-      [f.username, f.email, await hashPassword(password), f.role, f.name, f.company, f.tax_id, f.phone, f.address]
+      `INSERT INTO users (username, email, password_hash, role, name, company, tax_id, phone, address, must_change_password)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id::int AS id`,
+      [f.username, f.email, await hashPassword(password), f.role, f.name, f.company, f.tax_id, f.phone, f.address, form.get("must_change") === "on"]
     );
     id = rows[0].id;
     await saveUserCategories(id, categoryIds(form));
@@ -109,10 +109,16 @@ export async function setUserPassword(_: FormState, form: FormData): Promise<For
   const password = String(form.get("password") ?? "");
   if (password.length < MIN_PASSWORD_LENGTH) return { error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
   if (password !== String(form.get("password2") ?? "")) return { error: "Las contraseñas no coinciden." };
-  await getPool().query("UPDATE users SET password_hash=$2, updated_at=NOW() WHERE id=$1", [id, await hashPassword(password)]);
+  // Si se la cambias a otro usuario, por defecto tendrá que cambiarla al entrar
+  const mustChange = id !== admin.id && form.get("must_change") === "on";
+  await getPool().query("UPDATE users SET password_hash=$2, must_change_password=$3, updated_at=NOW() WHERE id=$1", [
+    id,
+    await hashPassword(password),
+    mustChange,
+  ]);
   // Cierra las sesiones abiertas de ese usuario (salvo la tuya si te cambias la tuya)
   if (id !== admin.id) await getPool().query("DELETE FROM sessions WHERE user_id = $1", [id]);
-  return { ok: "Contraseña actualizada." };
+  return { ok: mustChange ? "Contraseña actualizada. Tendrá que cambiarla la próxima vez que entre." : "Contraseña actualizada." };
 }
 
 export async function deleteUser(form: FormData) {

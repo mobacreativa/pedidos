@@ -16,7 +16,7 @@ export default async function EditUserPage({ params, searchParams }: { params: P
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const { rows } = await getPool().query<User>(
-    "SELECT id::int AS id, username, email, role, name, company, tax_id, phone, address, active FROM users WHERE id = $1",
+    "SELECT id::int AS id, username, email, role, name, company, tax_id, phone, address, active, must_change_password FROM users WHERE id = $1",
     [id]
   );
   const user = rows[0];
@@ -51,12 +51,21 @@ export default async function EditUserPage({ params, searchParams }: { params: P
 
         <section className="card narrow">
           <h2>Cambiar contraseña</h2>
+          {user.must_change_password && (
+            <p className="notice info small">Todavía no ha cambiado la contraseña provisional: se le pedirá al entrar.</p>
+          )}
           <ActionForm action={setUserPassword} submit="Cambiar contraseña">
             <input type="hidden" name="id" value={user.id} />
             <div className="grid-2">
               <label>Nueva contraseña<input name="password" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" /></label>
               <label>Repetir contraseña<input name="password2" type="password" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" /></label>
             </div>
+            {!isSelf && (
+              <label className="check">
+                <input type="checkbox" name="must_change" defaultChecked />
+                Pedirle que la cambie la próxima vez que entre
+              </label>
+            )}
           </ActionForm>
         </section>
 

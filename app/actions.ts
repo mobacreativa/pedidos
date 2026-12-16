@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getPool } from "@/db/postgres";
-import { createSession, destroySession, homeFor, requireUser, type User } from "@/lib/auth";
+import { createSession, destroySession, getCurrentUser, homeFor, requireUser, type User } from "@/lib/auth";
 import { VAT_RATE } from "@/lib/config";
 import { computeTotals, formatMoney, MIN_ORDER_AMOUNT } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
@@ -29,7 +29,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
     return { error: "Demasiados intentos. Espera unos minutos y vuelve a probar." };
 
   const { rows } = await getPool().query<User & { password_hash: string }>(
-    "SELECT id::int AS id, role, password_hash, active FROM users WHERE email = $1 OR username = $1 LIMIT 1",
+    "SELECT id::int AS id, role, password_hash, active, must_change_password FROM users WHERE email = $1 OR username = $1 LIMIT 1",
     [email]
   );
   const user = rows[0];
@@ -88,16 +88,40 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
     return { error: "El enlace ya no es válido o ha caducado. Vuelve a pedir uno nuevo." };
 
   const pool = getPool();
-  await pool.query("UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1", [user.id, await hashPassword(password)]);
+  await pool.query("UPDATE users SET password_hash = $2, must_change_password = false, updated_at = NOW() WHERE id = $1", [
+    user.id,
+    await hashPassword(password),
+  ]);
   // Se cierran todas las sesiones abiertas y se invalidan otros enlaces pendientes
   await pool.query("DELETE FROM sessions WHERE user_id = $1", [user.id]);
   await pool.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [user.id]);
   attempts.delete(user.email);
   if (user.username) attempts.delete(user.username);
 
-  const { rows } = await pool.query<User>("SELECT id::int AS id, role FROM users WHERE id = $1", [user.id]);
+  const { rows } = await pool.query<User>("SELECT id::int AS id, role, must_change_password FROM users WHERE id = $1", [user.id]);
   await createSession(user.id);
   redirect(homeFor(rows[0]));
+}
+
+/** Cambio obligatorio de la contraseña provisional en el primer acceso. */
+export async function changeOwnPassword(_: FormState, form: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/");
+  const password = String(form.get("password") ?? "");
+  if (password.length < MIN_PASSWORD_LENGTH) return { error: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.` };
+  if (password !== String(form.get("password2") ?? "")) return { error: "Las contraseñas no coinciden." };
+  const pool = getPool();
+  const { rows } = await pool.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE id = $1", [user.id]);
+  if (rows[0] && (await verifyPassword(password, rows[0].password_hash)))
+    return { error: "La nueva contraseña tiene que ser distinta de la provisional." };
+  await pool.query("UPDATE users SET password_hash = $2, must_change_password = false, updated_at = NOW() WHERE id = $1", [
+    user.id,
+    await hashPassword(password),
+  ]);
+  // Se cierran las demás sesiones y se abre una nueva
+  await pool.query("DELETE FROM sessions WHERE user_id = $1", [user.id]);
+  await createSession(user.id);
+  redirect(homeFor({ role: user.role, must_change_password: false }));
 }
 
 export async function logout() {

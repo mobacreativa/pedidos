@@ -26,6 +26,10 @@ export default async function NewUserPage() {
             <input name="password" type="text" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" />
             <span className="hint">Mínimo {MIN_PASSWORD_LENGTH} caracteres. Comunícasela al cliente para que pueda entrar.</span>
           </label>
+          <label className="check">
+            <input type="checkbox" name="must_change" defaultChecked />
+            Pedirle que la cambie la primera vez que entre
+          </label>
         </ActionForm>
       </section>
     </>

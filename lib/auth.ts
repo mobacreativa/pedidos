@@ -19,6 +19,7 @@ export type User = {
   phone: string | null;
   address: string | null;
   active: boolean;
+  must_change_password: boolean;
 };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -51,7 +52,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const { rows } = await getPool().query<User>(
-    `SELECT u.id::int AS id, u.username, u.email, u.role, u.name, u.company, u.tax_id, u.phone, u.address, u.active
+    `SELECT u.id::int AS id, u.username, u.email, u.role, u.name, u.company, u.tax_id, u.phone, u.address, u.active, u.must_change_password
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = $1 AND s.expires_at > NOW() AND u.active`,
     [hashToken(token)]
@@ -59,9 +60,13 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   return rows[0] ?? null;
 });
 
+export const CHANGE_PASSWORD_PATH = "/cambiar-contrasena";
+
 export async function requireUser() {
   const user = await getCurrentUser();
   if (!user) redirect("/");
+  // Con la contraseña provisional solo puede ir a cambiarla
+  if (user.must_change_password) redirect(CHANGE_PASSWORD_PATH);
   return user;
 }
 
@@ -81,4 +86,5 @@ export async function requireStaff() {
   return user;
 }
 
-export const homeFor = (user: User) => (isStaff(user) ? "/admin/pedidos" : "/catalogo");
+export const homeFor = (user: Pick<User, "role" | "must_change_password">) =>
+  user.must_change_password ? CHANGE_PASSWORD_PATH : user.role === "admin" || user.role === "viewer" ? "/admin/pedidos" : "/catalogo";
