@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getPool } from "@/db/postgres";
 import { requireAdmin } from "@/lib/auth";
 import { isEmail, optionalText, requiredText } from "@/lib/config";
+import { erpConfigured, sendOrderToErp } from "@/lib/erp";
 import { sendOrderEmails } from "@/lib/notify";
 import { parsePrice } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
@@ -263,6 +264,20 @@ export async function resendOrderEmail(_: FormState, form: FormData): Promise<Fo
   if (result === "sent") return { ok: "Correo reenviado al cliente y al administrador." };
   if (result === "skipped") return { error: "El envío de correo no está configurado en el servidor." };
   return { error: "No se pudo enviar el correo. Revisa la configuración." };
+}
+
+/** Vuelve a enviar el pedido al ERP. El ERP no lo duplica si ya lo tenía. */
+export async function resendOrderToErp(_: FormState, form: FormData): Promise<FormState> {
+  await requireAdmin();
+  const order = await getOrder(Number(form.get("id")));
+  if (!order) return { error: "Pedido no encontrado." };
+  if (order.cancelled_at) return { error: "El pedido está anulado." };
+  if (!erpConfigured()) return { error: "La conexión con el ERP no está configurada en el servidor." };
+  const result = await sendOrderToErp(order);
+  revalidatePath(`/admin/pedidos/${order.id}`);
+  revalidatePath("/admin/pedidos");
+  if (result === "sent") return { ok: "Pedido enviado al ERP." };
+  return { error: "No se pudo enviar al ERP. Revisa el motivo indicado arriba." };
 }
 
 /** Anula un pedido: se conserva, marcado como anulado. Se puede reactivar. */

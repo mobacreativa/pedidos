@@ -5,11 +5,12 @@ import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import EmailTag from "./email-tag";
+import ErpTag from "./erp-tag";
 
 export const metadata: Metadata = { title: "Pedidos" };
 
 const PAGE = 50;
-type Row = { id: number; order_number: string; created_at: Date; customer_name: string; customer_company: string | null; total_units: number; lines: number; email_status: string; total: number | null; cancelled_at: Date | null };
+type Row = { id: number; order_number: string; created_at: Date; customer_name: string; customer_company: string | null; total_units: number; lines: number; email_status: string; erp_status: string; total: number | null; cancelled_at: Date | null };
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ q?: string; cliente?: string; p?: string; eliminado?: string }> }) {
   await requireStaff();
@@ -18,7 +19,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const clientId = Number(sp.cliente) || null;
   const page = Math.max(1, Number(sp.p) || 1);
   const { rows } = await getPool().query<Row & { total_count: number }>(
-    `SELECT o.id::int AS id, o.order_number, o.created_at, o.customer_name, o.customer_company, o.total_units, o.total::float8 AS total, o.email_status, o.cancelled_at,
+    `SELECT o.id::int AS id, o.order_number, o.created_at, o.customer_name, o.customer_company, o.total_units, o.total::float8 AS total, o.email_status, o.erp_status, o.cancelled_at,
             (SELECT COUNT(*)::int FROM order_items i WHERE i.order_id = o.id) AS lines,
             COUNT(*) OVER ()::int AS total_count
        FROM orders o
@@ -47,7 +48,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       {sp.eliminado && <p className="notice success" role="status">Pedido eliminado.</p>}
       <div className="table-wrap card">
         <table className="table">
-          <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th className="num">Productos</th><th className="num">Unidades</th><th className="num">Total</th><th>Email</th><th></th></tr></thead>
+          <thead><tr><th>Pedido</th><th>Fecha</th><th>Cliente</th><th className="num">Productos</th><th className="num">Unidades</th><th className="num">Total</th><th>Email</th><th>ERP</th><th></th></tr></thead>
           <tbody>
             {rows.map((o) => (
               <tr key={o.id} className={o.cancelled_at ? "row-cancelled" : undefined}>
@@ -61,13 +62,14 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <td data-label="Unidades" className="num">{o.total_units}</td>
                 <td data-label="Total" className="num">{o.total !== null ? formatMoney(o.total) : "—"}</td>
                 <td data-label="Email"><EmailTag status={o.email_status} /></td>
+                <td data-label="ERP"><ErpTag status={o.erp_status} /></td>
                 <td className="actions">
                   <Link className="btn btn-ghost btn-sm" href={`/admin/pedidos/${o.id}`}>Ver</Link>
                   <a className="btn btn-ghost btn-sm" href={`/api/pedidos/${o.id}/pdf`} target="_blank">PDF</a>
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="empty-cell">No hay pedidos.</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="empty-cell">No hay pedidos.</td></tr>}
           </tbody>
         </table>
       </div>

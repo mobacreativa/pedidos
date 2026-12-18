@@ -19,6 +19,18 @@ No incluye carrito de compra ni pasarela de pago.
 - Importar fotos: sube muchas fotos a la vez y crea un producto por cada una a partir del nombre del archivo (p. ej. `091_MARIA_DEL_CARMEN_rosa.jpg`).
 - Pedidos: listado con buscador, detalle, descarga del PDF y reenvío del correo.
 
+## Conexión con el ERP
+
+Al confirmar un pedido, la web lo envía al momento al ERP (`erp.mobacreativa.com`), que crea una orden de trabajo.
+El aviso va firmado con HMAC-SHA256 y marca de tiempo (cabeceras `X-Moba-Timestamp` y `X-Moba-Signature`) con la clave `ERP_WEBHOOK_SECRET`, que debe coincidir con la del ERP.
+
+- El pedido se guarda y se envía por correo aunque el ERP falle.
+- En el backoffice, la columna «ERP» indica si llegó. Si hay error, el detalle muestra el motivo y el botón «Enviar al ERP». El ERP nunca crea dos órdenes del mismo pedido.
+- Los pedidos anteriores a esta función quedan como «No enviado»; se pueden mandar uno a uno con ese botón.
+- Sin `ERP_WEBHOOK_URL` y `ERP_WEBHOOK_SECRET`, la web funciona igual y no envía nada.
+
+Puesta en marcha en el ERP: `DEPLOY.md` > «Pedidos de Pedidos Pitos» del repositorio `moba-erp`.
+
 ## Desarrollo local
 
 Requiere Node.js 22 o superior y una base de datos PostgreSQL.
@@ -41,6 +53,7 @@ pnpm dev
 | `VAT_RATE` | Tipo de IVA en % (por defecto 21) |
 | `APP_NAME` | Nombre que aparece en la web, los correos y el PDF |
 | `MAIL_FROM` | Remitente de los correos, p. ej. `Pedidos <pedidos@tudominio.com>` |
+| `ERP_WEBHOOK_URL`, `ERP_WEBHOOK_SECRET` | Envío automático de cada pedido al ERP (ver [Conexión con el ERP](#conexión-con-el-erp)) |
 | `RESEND_API_KEY` | Envío por [Resend](https://resend.com) (recomendado en Railway) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Envío por SMTP (alternativa a Resend) |
 

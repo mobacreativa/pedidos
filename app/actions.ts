@@ -6,6 +6,7 @@ import { createSession, destroySession, getCurrentUser, homeFor, recordLogin, re
 import { VAT_RATE } from "@/lib/config";
 import { computeTotals, formatMoney, MIN_ORDER_AMOUNT } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
+import { sendOrderToErp } from "@/lib/erp";
 import { sendOrderEmails } from "@/lib/notify";
 import { MIN_PASSWORD_LENGTH, hashPassword, verifyPassword } from "@/lib/password";
 import { mailConfigured } from "@/lib/mail";
@@ -215,6 +216,7 @@ export async function confirmOrder(input: {
   }
 
   const order = (await getOrder(orderId))!;
-  const email = await sendOrderEmails(order);
+  // El correo y el envío al ERP van en paralelo; ninguno de los dos lanza errores.
+  const [email] = await Promise.all([sendOrderEmails(order), sendOrderToErp(order)]);
   return { ok: true, orderId, orderNumber: order.order_number, email };
 }

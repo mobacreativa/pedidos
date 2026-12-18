@@ -6,8 +6,9 @@ import { formatDate } from "@/lib/config";
 import { formatMoney } from "@/lib/money";
 import { getOrder } from "@/lib/orders";
 import ActionForm, { ConfirmButton } from "../../action-form";
-import { cancelOrder, deleteOrder, reactivateOrder, resendOrderEmail } from "../../actions";
+import { cancelOrder, deleteOrder, reactivateOrder, resendOrderEmail, resendOrderToErp } from "../../actions";
 import EmailTag from "../email-tag";
+import ErpTag from "../erp-tag";
 
 export const metadata: Metadata = { title: "Pedido" };
 
@@ -96,14 +97,22 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           <dl>
             <dt>Fecha</dt><dd>{formatDate(order.created_at)}</dd>
             <dt>Email</dt><dd><EmailTag status={order.email_status} /></dd>
+            <dt>ERP</dt><dd><ErpTag status={order.erp_status} /></dd>
+            {order.erp_sent_at && <><dt>Enviado al ERP</dt><dd>{formatDate(order.erp_sent_at)}</dd></>}
           </dl>
           {order.email_error && order.email_status === "failed" && <p className="notice error small">{order.email_error}</p>}
+          {order.erp_error && order.erp_status !== "sent" && <p className="notice error small">ERP: {order.erp_error}</p>}
           {isAdmin && order.user_id && <Link className="link small" href={`/admin/usuarios/${order.user_id}`}>Ver ficha del cliente →</Link>}
           {order.cancelled_at && (
             <p className="notice error small">Pedido anulado el {formatDate(order.cancelled_at)}.</p>
           )}
           {isAdmin && !order.cancelled_at && (
             <ActionForm action={resendOrderEmail} submit="Reenviar correo" pendingText="Enviando…" className="compact">
+              <input type="hidden" name="id" value={order.id} />
+            </ActionForm>
+          )}
+          {isAdmin && !order.cancelled_at && order.erp_status !== "sent" && (
+            <ActionForm action={resendOrderToErp} submit="Enviar al ERP" pendingText="Enviando…" className="compact">
               <input type="hidden" name="id" value={order.id} />
             </ActionForm>
           )}
